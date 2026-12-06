@@ -1,0 +1,46 @@
+name: FilmBot TMDB identity audit (read only)
+on:
+  workflow_dispatch:
+    inputs:
+      offset:
+        description: 'Starting group offset'
+        default: '0'
+        required: true
+      limit:
+        description: 'Maximum groups'
+        default: '10000'
+        required: true
+  push:
+    branches: [v6-catalogue-repair]
+    paths:
+      - '.github/workflows/movie-identity-audit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: film-movie-identity-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 270
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'pymongo>=4.13,<5'
+      - name: Audit without writes
+        env:
+          FILM_MONGO_URI: ${{ secrets.FILM_MONGO_URI }}
+          TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
+          FILM_DB: ${{ vars.FILM_DB }}
+          AUDIT_OFFSET: ${{ inputs.offset || '0' }}
+          AUDIT_LIMIT: ${{ inputs.limit || '10000' }}
+        run: python tools/movie_identity_audit.py --offset "$AUDIT_OFFSET" --limit "$AUDIT_LIMIT"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: movie-identity-audit
+          path: movie-identity-audit/
+          if-no-files-found: warn
+          retention-days: 14
