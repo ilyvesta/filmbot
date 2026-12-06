@@ -14,6 +14,8 @@ on:
     branches: [v6-catalogue-repair]
     paths:
       - '.github/workflows/movie-identity-audit.yml'
+      - 'tools/movie_identity_audit.py'
+      - 'film_identity.py'
 permissions:
   contents: read
 concurrency:

@@ -65,14 +65,20 @@ def examine(db, source, target, tmdb, promos):
         return dict(result, reason="source count changed or exceeds bound"), None
     target_files = list(db.files.find({"f":target["_id"]}, {"n":1,"x":1}).limit(MAX_SOURCE_FILES))
     result["explicit_source_files"] = sum(explicit_evidence(f,title,year,promos) for f in files)
+    candidates = tmdb.search(title)
+    result["tmdb_candidates"] = [{"id":r["id"],"title":r.get("title"),"year":str(r.get("release_date",""))[:4]}
+                                 for r in (candidates or []) if normalize(title) in {normalize(r.get("title")),normalize(r.get("original_title"))}]
+    if candidates is None:
+        return dict(result,reason="TMDB search too broad"),None
+    matched = exact_tmdb_match(title,year,candidates)
+    if matched:
+        result["tmdb_unique_match"] = matched["id"]
     if not all(explicit_evidence(f,title,year,promos) for f in files):
-        # A yearless filename is not independent proof, even if TMDB has one
-        # matching title. Do not spend external requests on unsafe mappings.
+        # TMDB candidates are useful for review but a yearless filename is
+        # not independent proof, even if TMDB has one matching title.
         return dict(result, reason="one or more source files lack explicit matching year/title"), None
     if not any(video_evidence(f,title,year,promos) for f in files) or not any(video_evidence(f,title,year,promos) for f in target_files):
         return dict(result, reason="no matching video evidence on both sides"), None
-    candidates = tmdb.search(title)
-    matched = exact_tmdb_match(title,year,candidates or [])
     if not matched:
         return dict(result, reason="TMDB exact production ambiguous or absent"), None
     row = {"source":source["_id"],"target":target["_id"],"title":title,"year":year,
@@ -124,6 +130,7 @@ def main():
         report.append(result)
         if row:
             mappings.append(row)
+            print("STRONG_MOVIE_CANDIDATE "+json.dumps(row,ensure_ascii=False),flush=True)
         if (i+1)%100==0:
             print(f"Checked {i+1}/{len(selected)}; strong candidates {len(mappings)}; requests {tmdb.calls}. No database writes.",flush=True)
             save(output/"report.json",{"total":len(candidates),"offset":args.offset,"checked":len(report),"rows":report})

@@ -1330,7 +1330,7 @@ async def _shuffle(ctx: Ctx, sess: Session, uid: int, source: str) -> bool:
 async def _mylist_view(ctx: Ctx, uid: int, sess: Session, page: int = 0):
     wl = await ctx.watchlist(uid)
     films = [f for f in (ctx.index.get(x) for x in wl) if f]
-    if len(films) != len(wl):                             # a film left the library: quietly drop it
+    if len(films) != len(wl) and not getattr(ctx,"filmrepair_preserve",False):                             # a film left the library: quietly drop it
         await ctx.save_watchlist(uid, [f.id for f in films])
     reqs = await ctx.store.user_requests(uid)
     user = await ctx.store.get_user(uid)
@@ -1767,6 +1767,8 @@ async def _film_admin(ctx: Ctx, cb, sess: Session, head: str, arg: str, show) ->
         await cb.answer()
         return
     elif head == "rmy":
+        if getattr(ctx,"filmrepair_preserve",False):
+            await cb.answer("Finish or stop and cancel the approved film repair first.", show_alert=True); return
         rec = await ctx.store.get_file(arg)
         if rec:
             await _drop(ctx, rec)
@@ -2003,6 +2005,8 @@ async def _digest_cb(ctx: Ctx, client, cb, show, arg: str) -> None:
 
 async def _admin_cb(ctx: Ctx, client, cb, head: str, arg: str) -> None:
     show = edit_of(cb.message)
+    if getattr(ctx,"filmrepair_preserve",False) and (head in ("ddy","psy","rmfile") or (head=="st" and arg=="se")):
+        await cb.answer("Finish or safely cancel the approved film repair first.", show_alert=True); return
     if head == "st":
         s = await ctx.settings()
         if arg == "parserrules":
@@ -2791,6 +2795,9 @@ async def on_admin_cmd(ctx: Ctx, client, m) -> None:
     cmd, args = m.command[0].lower(), m.command[1:]
     say = lambda t, rows=None: m.reply_text(t, parse_mode=HTML, reply_markup=kb(rows))   # noqa: E731
 
+    if getattr(ctx,"filmrepair_preserve",False) and cmd in {"index","dedupe","purgeseries","reparse","recoversizes","settitle","setyear","locktitle","unlocktitle","reparsefile","reparsefilm","parserrules","addpromo","delpromo","alias"}:
+        await say("Finish or safely cancel the approved /filmrepair before changing catalogue policy or running other maintenance.")
+        return
     if cmd == "filmrepair":
         from film_repair import command
         await command(ctx, client, args, say)

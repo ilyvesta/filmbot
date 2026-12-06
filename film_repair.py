@@ -107,6 +107,8 @@ async def load_redirects(ctx):
     if len(rows)>MAX_GROUPS:
         raise ValueError("Too many FilmBot redirects; review before startup")
     ctx.index.load_redirects(rows)
+    pending=await ctx.store.db.settings.find_one({"_id":STATE},{"status":1})
+    ctx.filmrepair_preserve=bool(pending and pending.get("status") in ("applying","paused"))
 
 async def save(db, plan):
     await db.settings.replace_one({"_id":STATE},{"_id":STATE,**plan},upsert=True)
@@ -334,9 +336,10 @@ def summary(plan):
             a=group["actions"][0]; before=group["source"]["t"] if group["source"] else "Unreadable skip"
             lines.append(f"{escape(before[:60])} → {escape(a['title'][:60])} ({a['year'] or '-'}) · {len(group['actions'])} files")
         if plan["proposed"]: lines.append(f"Approve exact preview: <code>/filmrepair apply {plan['token']}</code>")
-        lines.append("No catalogue writes during preview. /filmrepair discard")
+        lines.append("Review exact proposed moves: /filmrepair review 1 · /filmrepair discard")
+        lines.append("No catalogue writes during preview.")
     elif plan["status"] in ("applying","paused"):
-        lines.append("/filmrepair stop · /filmrepair resume")
+        lines.append("/filmrepair stop · /filmrepair resume · /filmrepair cancel (after safe stop)")
     return "\n".join(lines)
 
 async def run_apply(ctx,client,plan,cfg,status):
@@ -372,6 +375,7 @@ async def run_apply(ctx,client,plan,cfg,status):
             await _edit(status,summary(plan),None)
         await asyncio.sleep(.02)
     plan["status"]="complete"; await checkpoint(db,plan)
+    ctx.filmrepair_preserve=False
 
 async def command(ctx,client,args,say):
     from handlers import _edit
@@ -392,8 +396,29 @@ async def command(ctx,client,args,say):
     if action=="status":
         await say(summary(plan) if plan else "No film repair plan. /filmrepair preview · /filmrepair identitymap")
         return
+    if action=="review":
+        if not plan:
+            await say("No film repair preview."); return
+        try: page=max(1,int(args[1])) if len(args)>1 else 1
+        except ValueError:
+            await say("Usage: /filmrepair review PAGE"); return
+        total=plan["proposed"]; start=(page-1)*10; rows=[]; i=0
+        for group in plan["groups"]:
+            before=group["source"]["t"] if group["source"] else "Unreadable skip"
+            for a in group["actions"]:
+                if start<=i<start+10:
+                    rows.append(f"{i+1}. <code>{escape(a['uid'][:80])}</code>\n{escape(before[:65])} → {escape(a['title'][:65])} ({a['year'] or '-'})")
+                i+=1
+        await say(f"<b>Proposed actions {start+1}–{min(start+10,total)} of {total:,}</b>\n"+("\n".join(rows) or "No actions on this page."))
+        return
     if ctx.maintenance or ctx.index_job or not ctx.ready:
         await say("Another job is running or startup is incomplete."); return
+    if action=="cancel":
+        if not plan or plan["status"] not in ("applying","paused") or plan["pending"]:
+            await say("Only a stopped approved repair with no pending write can be cancelled. Resume a pending write first."); return
+        plan["status"]="cancelled"; await checkpoint(db,plan)
+        ctx.filmrepair_preserve=False
+        await say("Cancelled. Previously committed repairs remain; cancellation is not undo."); return
     if action=="discard":
         if plan and plan["pending"]:
             await say("Pending write must be recovered with /filmrepair resume."); return
@@ -418,6 +443,7 @@ async def command(ctx,client,args,say):
         if plan["config"]!=fingerprint(cfg,mappings):
             await say("Parser rules or manifest changed. Do not apply stale evidence; restore the previous policy before resuming an approved job."); return
         plan["status"]="applying"; await checkpoint(db,plan)
+        ctx.filmrepair_preserve=True
         status=await say(summary(plan))
         await run_apply(ctx,client,plan,cfg,status)
         await _edit(status,summary(plan),None)

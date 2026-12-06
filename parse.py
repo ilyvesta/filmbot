@@ -581,7 +581,10 @@ def parse_best(file_name: str | None, caption: str | None = None, promos=(), rul
     alt = parse_filename(first, promos=promos, rules=rules)
     good = not is_junk(alt.title) and not _known(alt.title.casefold()) and not re.match(r"(?i)^(?:quality|resolution|source|audio|languages?|codec|size|genre|rating|plot|description|year|runtime|duration|imdb|cast|director|country|release date|download)\s*:", first)
     if is_junk(parsed.title) and good:
-        parsed = replace(alt, ext=parsed.ext or alt.ext)
+        parsed = replace(alt, ext=parsed.ext or alt.ext,
+                         kind="series" if parsed.kind=="series" else alt.kind,
+                         season=parsed.season if parsed.season is not None else alt.season,
+                         episode=parsed.episode if parsed.episode is not None else alt.episode)
     elif good and normalize(alt.title) == normalize(parsed.title) and (not parsed.year or not alt.year or parsed.year == alt.year):
         parsed = replace(parsed, year=parsed.year or alt.year,
                          kind="series" if "series" in (parsed.kind, alt.kind) else "movie",
