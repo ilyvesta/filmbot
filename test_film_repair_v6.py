@@ -1,0 +1,170 @@
+"""Offline parser, identity, repair and restart regressions; no Atlas/Telegram access."""
+import copy
+from types import SimpleNamespace
+import unittest
+
+from parse import parse_filename, parse_best, is_junk
+from normalize import normalize
+from index import FilmIndex, film_id
+from film_identity import source_digest, validate_manifest, exact_tmdb_match, verified_source
+from film_repair import proposed_move, redirect_destination, apply_move, retire, checkpoint, STATE
+
+def fid(t,y): return film_id(normalize(t),y)
+def film(t,y,n=1,**kw):
+    return {"_id":fid(t,y),"t":t,"y":y,"n":n,"h":0,"a":[],"ts":123,**kw}
+def file(uid,src,name,**kw):
+    return {"_id":uid,"f":src["_id"],"n":name,"x":"MKV","z":123,"c":-1,"m":1,**kw}
+
+class V6Parser(unittest.TestCase):
+    def test_audited_handles(self):
+        for raw,title,y in [
+            ("_@mkv_blasters_Aavasavyuham_2022_TRUE_WEB_DL_720p_HQ_AVC_AAC_2_0.mkv","Aavasavyuham",2022),
+            ("_@MCArchives_Pagglait_2021_Hindi_720p_HD_AVC_UNTOUCHED.mkv","Pagglait",2021),
+            ("@CK_Jude.[ 1996 ].720p.HDRip.mkv","Jude",1996),
+        ]:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((normalize(p.title),p.year),(normalize(title),y))
+    def test_unknown_handle_not_silently_removed(self):
+        p=parse_filename("@Some_Unknown_Movie_Title_2021_720p.mkv")
+        self.assertNotEqual(normalize(p.title),"movie title")
+    def test_movie_numbers(self):
+        self.assertFalse(is_junk("Movie 43"))
+        self.assertTrue(is_junk("Movie 123"))
+    def test_caption_preserves_series(self):
+        self.assertEqual(parse_best("S01E01.1080p.mkv","Film Title (2020)").kind,"series")
+
+class Identity(unittest.TestCase):
+    def setUp(self):
+        self.source=film("Tenet",None)
+        self.target=film("Tenet",2020)
+        self.files=[file("a",self.source,"Tenet.2020.1080p.mkv")]
+        self.target_files=[file("b",self.target,"Tenet.2020.720p.mkv")]
+        self.row={"source":self.source["_id"],"target":self.target["_id"],"title":"Tenet","year":2020,
+                  "tmdb_id":577922,"source_count":1,"source_digest":source_digest(self.files),
+                  "evidence":"unique_exact_tmdb_title_year_and_all_source_filenames","verified":True}
+    def test_manifest(self):
+        self.assertEqual(validate_manifest({"schema":1,"mappings":[self.row]})[self.source["_id"]],self.row)
+        for changed in [{"verified":False},{"target":"aaaaaaaaaa"},{"tmdb_id":0},{"year":None}]:
+            with self.subTest(changed=changed),self.assertRaises(ValueError):
+                validate_manifest({"schema":1,"mappings":[dict(self.row,**changed)]})
+    def test_proof(self):
+        self.assertTrue(verified_source(self.row,self.source,self.target,self.files,self.target_files))
+        self.assertFalse(verified_source(self.row,dict(self.source,locked=True),self.target,self.files,self.target_files))
+        self.assertFalse(verified_source(self.row,self.source,self.target,[dict(self.files[0],n="Tenet.mkv")],self.target_files))
+        self.assertFalse(verified_source(self.row,self.source,self.target,[dict(self.files[0],cap="changed")],self.target_files))
+    def test_tmdb_competing_productions(self):
+        first={"id":1,"title":"King Kong","release_date":"2005-01-01"}
+        second={"id":2,"title":"King Kong","release_date":"1933-01-01"}
+        self.assertEqual(exact_tmdb_match("King Kong",2005,[first]),first)
+        self.assertIsNone(exact_tmdb_match("King Kong",2005,[first,second]))
+        self.assertIsNone(exact_tmdb_match("King Kong",1933,[first]))
+    def test_no_unverified_yearless_merge(self):
+        a,reason=proposed_move(self.source,self.files[0],{})
+        self.assertIsNone(a)
+        self.assertEqual(reason,"unproven_title_change")
+        a,reason=proposed_move(self.source,self.files[0],{},self.row)
+        self.assertIsNone(reason)
+        self.assertEqual(a["target"],self.target["_id"])
+
+class RepairPolicy(unittest.TestCase):
+    def test_promo_and_safe_redirect(self):
+        s=film("@WMR Annabelle",2014)
+        f=file("a",s,"@WMR_Annabelle_2014_720p.mkv")
+        a,reason=proposed_move(s,f,{})
+        self.assertIsNone(reason)
+        self.assertEqual(a["target"],fid("Annabelle",2014))
+        self.assertEqual(redirect_destination(s,[f],[a],None,[]),a["target"])
+    def test_technical_and_series(self):
+        s=film("720p",None)
+        f=file("a",s,"@IM_Lockup_2020_Tamil_720p.mkv")
+        a,reason=proposed_move(s,f,{})
+        self.assertIsNone(reason)
+        self.assertEqual(a["target"],fid("Lockup",2020))
+        self.assertIsNone(redirect_destination(s,[f],[a],None,[]))
+        for name in ["@HEVC_Moviesz_The_Mandalorian_S01E06._1080p_HEVC.mkv",
+                     "@Unknown_Handle_Tenet_2020_720p.mkv","@CC_x265.2160p.10bit.HDR.PSA.part11.rar",
+                     "720p.mkv","Tenet.mkv"]:
+            with self.subTest(name=name):
+                self.assertIsNone(proposed_move(s,file("b",s,name),{})[0])
+    def test_conflicting_year_caption(self):
+        s=film("@WMR Annabelle",2014)
+        self.assertIsNone(proposed_move(s,file("a",s,"@WMR_Annabelle_2017_720p.mkv"),{})[0])
+        self.assertIsNone(proposed_move(s,file("a",s,"@WMR_Annabelle_2014_720p.mkv",cap="Other Film (2014)"),{})[0])
+    def test_redirect_live_identity_wins_and_cycles_fail(self):
+        idx=FilmIndex()
+        a=fid("Tenet",None); b=fid("Tenet",2020)
+        idx.add_films([("Tenet",2020,3,0,(),b)])
+        idx.add_redirect(a,b)
+        self.assertEqual(idx.get(a).id,b)
+        idx.add_films([("Tenet",None,1,0,(),a)])
+        self.assertEqual(idx.get(a).id,a)
+        idx.remove_film(a); idx.remove_film(b); idx.add_redirect(b,a)
+        self.assertIsNone(idx.get(a))
+
+class Coll:
+    """Minimal fake of the exact single-document Mongo operations used by repair."""
+    def __init__(self,rows=()):
+        self.rows={x["_id"]:copy.deepcopy(x) for x in rows}
+    def matches(self,d,q):
+        return all((d.get(k)!=v["$ne"] if isinstance(v,dict) and "$ne" in v else d.get(k)==v)
+                   for k,v in q.items())
+    async def find_one(self,q,projection=None):
+        return next((copy.deepcopy(d) for d in self.rows.values() if self.matches(d,q)),None)
+    async def count_documents(self,q):
+        return sum(self.matches(d,q) for d in self.rows.values())
+    async def update_one(self,q,update,upsert=False):
+        for d in self.rows.values():
+            if self.matches(d,q):
+                d.update(copy.deepcopy(update.get("$set",{})))
+                return SimpleNamespace(matched_count=1)
+        if upsert:
+            d={"_id":q["_id"],**copy.deepcopy(update.get("$setOnInsert",{})),**copy.deepcopy(update.get("$set",{}))}
+            self.rows[d["_id"]]=d
+        return SimpleNamespace(matched_count=0)
+    async def delete_one(self,q):
+        d=await self.find_one(q)
+        if d: del self.rows[d["_id"]]
+
+class Journal(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.s=film("@WMR Annabelle",2014)
+        self.f=file("a",self.s,"@WMR_Annabelle_2014_720p.mkv")
+        self.a,_=proposed_move(self.s,self.f,{})
+        self.g={"source":{"_id":self.s["_id"],"t":self.s["t"],"y":self.s["y"]},
+                "actions":[self.a],"all_files":True,"redirect":self.a["target"]}
+        self.db=SimpleNamespace(files=Coll([self.f]),films=Coll([self.s]),settings=Coll())
+        idx=FilmIndex(); idx.add_films([(self.s["t"],self.s["y"],1,0,(),self.s["_id"])])
+        self.ctx=SimpleNamespace(store=SimpleNamespace(db=self.db),index=idx,
+                                 variant_cache=SimpleNamespace(invalidate=lambda _:None))
+    async def test_move_and_recover_after_file_write(self):
+        self.assertTrue(await apply_move(self.ctx,self.g,self.a,False))
+        self.assertEqual((await self.db.films.find_one({"_id":self.a["target"]}))["n"],1)
+        self.assertEqual((await self.db.films.find_one({"_id":self.s["_id"]}))["n"],0)
+        self.assertTrue(await apply_move(self.ctx,self.g,self.a,True))
+        self.assertEqual((await self.db.films.find_one({"_id":self.a["target"]}))["n"],1)
+        self.assertEqual((await self.db.files.find_one({"_id":"a"}))["m"],1)
+        await retire(self.ctx,self.g); await retire(self.ctx,self.g)
+        self.assertIsNone(await self.db.films.find_one({"_id":self.s["_id"]}))
+        self.assertEqual(self.ctx.index.get(self.s["_id"]).id,self.a["target"])
+    async def test_stale_and_locked_targets_held(self):
+        self.db.files.rows["a"]["n"]="Changed.2020.mkv"
+        self.assertFalse(await apply_move(self.ctx,self.g,self.a,False))
+        self.db.files.rows["a"]=copy.deepcopy(self.f)
+        target=film("Annabelle",2014,0,locked=True)
+        self.db.films.rows[target["_id"]]=target
+        self.assertFalse(await apply_move(self.ctx,self.g,self.a,False))
+        self.assertEqual(self.db.files.rows["a"]["f"],self.s["_id"])
+    async def test_checkpoint_does_not_replace_preview(self):
+        plan={"token":"test","status":"applying","pos":0,"item":0,"started":True,"pending":True,
+              "group_applied":0,"applied":0,"held":0,"groups":[self.g]}
+        self.db.settings.rows[STATE]={"_id":STATE,**copy.deepcopy(plan)}
+        plan["item"]=1
+        await checkpoint(self.db,plan)
+        self.assertEqual(self.db.settings.rows[STATE]["groups"],[self.g])
+        self.assertEqual(self.db.settings.rows[STATE]["item"],1)
+        plan["token"]="different"
+        with self.assertRaises(RuntimeError): await checkpoint(self.db,plan)
+
+if __name__=="__main__":
+    unittest.main()
