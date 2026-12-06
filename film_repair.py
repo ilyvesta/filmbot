@@ -380,6 +380,10 @@ async def run_apply(ctx,client,plan,cfg,status):
 async def command(ctx,client,args,say):
     from handlers import _edit
     action=args[0].lower() if args else "status"
+    if action=="all":
+        if len(args)!=1:
+            await say("Usage: /filmrepair all (targeted preview; no deep mode)."); return
+        action="preview"
     if not hasattr(ctx.store,"db"):
         await say("Film repair requires MongoStore."); return
     db=ctx.store.db
@@ -394,7 +398,7 @@ async def command(ctx,client,args,say):
         return
     plan=await state(db)
     if action=="status":
-        await say(summary(plan) if plan else "No film repair plan. /filmrepair preview · /filmrepair identitymap")
+        await say(summary(plan) if plan else "No film repair plan. /filmrepair all · /filmrepair identitymap")
         return
     if action=="review":
         if not plan:
@@ -426,7 +430,7 @@ async def command(ctx,client,args,say):
             await say("Approved job cannot be discarded; resume to finish safely."); return
         await db.settings.delete_one({"_id":STATE}); await say("Preview discarded."); return
     if action not in ("preview","apply","resume"):
-        await say("/filmrepair preview · /filmrepair apply TOKEN · /filmrepair resume · /filmrepair status · /filmrepair stop · /filmrepair discard"); return
+        await say("/filmrepair all (or preview) · /filmrepair apply TOKEN · /filmrepair resume · /filmrepair status · /filmrepair stop · /filmrepair discard"); return
     ctx.maintenance="filmrepair"; ctx.filmrepair_stop=False
     try:
         cfg=await ctx.store.settings(); mappings=read_manifest()
