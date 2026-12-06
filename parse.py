@@ -213,7 +213,7 @@ def strip_custom_promos(value: str, promos=()) -> str:
 
 # Observed uploader handles, matched only with an explicit @ and delimiter.
 # Never strip a bare title word or an unregistered underscore handle.
-_AUDITED_HANDLE = re.compile(r"(?i)^\s*@(?:HEVC_Moviesz|CU_ALL|mobile_mm|ASIAN_KING|PkOne|mfmixsouth|mfmixdub|MCArchives|Flickpix|moviegallery|WMR|CC|IM)(?=[ ._\-:|])[\s._\-:|]+")
+_AUDITED_HANDLE = re.compile(r"(?i)^[\s_]*@(?:HEVC_Moviesz|CU_ALL|mobile_mm|ASIAN_KING|PkOne|mkv[ _.-]+blasters|mfmixsouth|mfmixdub|MCArchives|Flickpix|moviegallery|WMR|CC|CK|IM)(?=[ ._\-:|])[\s._\-:|]+")
 
 def _strip_promo(name: str, promos=()) -> str:
     name = _AUDITED_HANDLE.sub("", name)
@@ -544,13 +544,13 @@ def parse_filename(raw: str, promos=(), rules=None) -> Parsed:
     return parsed
 
 
-_JUNK = re.compile(r"^(?:video|document|file|audio|img|vid)[\s_-]*\d*$|^movie$", re.I)
+_JUNK = re.compile(r"^(?:video|document|file|audio|img|vid)[\s_-]*\d*$|^movie(?:[\s_-]*\d*)$", re.I)
 _TECH_TITLE = re.compile(r"(?i)^(?:\d{3,4}p|4k|x26[45]|h26[45]|hevc|web[- ]?dl|bluray|aac)(?:\s+(?:\d+|nf|english|subtitle|subtitles|aac|hevc|hdr|x26[45]))*$")
 
 
 def is_junk(title: str) -> bool:
     """Generic names like 'Video 123' carry no title information."""
-    return not title or bool(_JUNK.fullmatch(title.strip()) or _TECH_TITLE.fullmatch(title.strip()))
+    return not title or (normalize(title) != "movie 43" and bool(_JUNK.fullmatch(title.strip()) or _TECH_TITLE.fullmatch(title.strip())))
 
 
 def caption_evidence(caption: str | None) -> str:
