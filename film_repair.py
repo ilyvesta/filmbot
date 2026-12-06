@@ -111,6 +111,13 @@ async def load_redirects(ctx):
 async def save(db, plan):
     await db.settings.replace_one({"_id":STATE},{"_id":STATE,**plan},upsert=True)
 
+async def checkpoint(db, plan):
+    fields = ("status","pos","item","started","pending","group_applied","applied","held")
+    r = await db.settings.update_one({"_id":STATE,"token":plan["token"]},
+                                      {"$set":{k:plan[k] for k in fields}})
+    if r.matched_count != 1:
+        raise RuntimeError("Film repair checkpoint changed")
+
 async def state(db):
     d = await db.settings.find_one({"_id":STATE})
     if d:
@@ -258,7 +265,8 @@ async def apply_move(ctx,group,a,pending):
         return False
     await ensure_target(db,a,live.get("ts"))
     r=await db.files.update_one({"_id":a["uid"],"f":source,"n":current.get("n"),
-                                 "c":current.get("c"),"m":current.get("m"),"z":current.get("z")},
+                                 "c":current.get("c"),"m":current.get("m"),"z":current.get("z"),
+                                 "cap":current.get("cap"),"x":current.get("x")},
                                 {"$set":{"f":a["target"]}})
     if r.matched_count!=1:
         raise RuntimeError("File changed during write; resume journal")
@@ -299,6 +307,10 @@ async def retire(ctx, group):
     target=group.get("redirect")
     if target and not await db.files.find_one({"f":target},{"_id":1}):
         target=None
+    if existing and existing.get("target") != target:
+        # A revived identity may no longer represent the historical redirect.
+        # Keep it hidden at count zero rather than rewrite an older link.
+        return
     if live:
         await db.settings.update_one({"_id":archive_id},{"$setOnInsert":{"original":live,"target":target,
                                             "created":int(time.time())}},upsert=True)
@@ -332,7 +344,7 @@ async def run_apply(ctx,client,plan,cfg,status):
     db=ctx.store.db
     while plan["pos"]<len(plan["groups"]):
         if getattr(ctx,"filmrepair_stop",False):
-            plan["status"]="paused"; await save(db,plan); return
+            plan["status"]="paused"; await checkpoint(db,plan); return
         group=plan["groups"][plan["pos"]]
         async with ctx.catalogue_lock:
             if not plan["started"]:
@@ -342,24 +354,24 @@ async def run_apply(ctx,client,plan,cfg,status):
                     rows=[d async for d in db.files.find({"f":s["_id"]}).limit(MAX_SOURCE_FILES+1)]
                     if (not same_identity(live,s["t"],s.get("y")) or live.get("locked")
                             or len(rows)>MAX_SOURCE_FILES or source_digest(rows)!=group["digest"]):
-                        plan["held"]+=len(group["actions"]); plan["pos"]+=1; await save(db,plan); continue
-                plan["started"]=True; await save(db,plan)
+                        plan["held"]+=len(group["actions"]); plan["pos"]+=1; await checkpoint(db,plan); continue
+                plan["started"]=True; await checkpoint(db,plan)
             if plan["item"]<len(group["actions"]):
                 a=group["actions"][plan["item"]]; was_pending=plan["pending"]
-                plan["pending"]=True; await save(db,plan)
+                plan["pending"]=True; await checkpoint(db,plan)
                 ok=await (apply_move(ctx,group,a,was_pending) if group["source"] else apply_skip(ctx,client,a,cfg,was_pending))
                 plan["applied" if ok else "held"]+=1
                 plan["group_applied"]+=int(ok)
-                plan["item"]+=1; plan["pending"]=False; await save(db,plan)
+                plan["item"]+=1; plan["pending"]=False; await checkpoint(db,plan)
             else:
                 if group["source"] and group.get("all_files") and plan["group_applied"]==len(group["actions"]):
                     await retire(ctx,group)
                 plan["pos"]+=1; plan["item"]=0; plan["started"]=False; plan["group_applied"]=0
-                await save(db,plan)
+                await checkpoint(db,plan)
         if (plan["applied"]+plan["held"])%20==0:
             await _edit(status,summary(plan),None)
         await asyncio.sleep(.02)
-    plan["status"]="complete"; await save(db,plan)
+    plan["status"]="complete"; await checkpoint(db,plan)
 
 async def command(ctx,client,args,say):
     from handlers import _edit
@@ -405,7 +417,7 @@ async def command(ctx,client,args,say):
             await say("No matching approved preview or interrupted job. /filmrepair status"); return
         if plan["config"]!=fingerprint(cfg,mappings):
             await say("Parser rules or manifest changed. Do not apply stale evidence; restore the previous policy before resuming an approved job."); return
-        plan["status"]="applying"; await save(db,plan)
+        plan["status"]="applying"; await checkpoint(db,plan)
         status=await say(summary(plan))
         await run_apply(ctx,client,plan,cfg,status)
         await _edit(status,summary(plan),None)

@@ -60,7 +60,7 @@ def examine(db, source, target, tmdb, promos):
     if (source["_id"] != film_id(normalize(title), None)
             or target["_id"] != film_id(normalize(title), year)):
         return dict(result, reason="noncanonical internal identity"), None
-    files = list(db.files.find({"f":source["_id"]}, {"n":1,"x":1,"z":1,"c":1,"m":1}).limit(MAX_SOURCE_FILES+1))
+    files = list(db.files.find({"f":source["_id"]}, {"n":1,"x":1,"z":1,"c":1,"m":1,"cap":1}).limit(MAX_SOURCE_FILES+1))
     if not files or len(files) > MAX_SOURCE_FILES or len(files) != source.get("n"):
         return dict(result, reason="source count changed or exceeds bound"), None
     target_files = list(db.files.find({"f":target["_id"]}, {"n":1,"x":1}).limit(MAX_SOURCE_FILES))

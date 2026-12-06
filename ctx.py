@@ -344,7 +344,7 @@ class Ctx:
 
     def queue_hit(self, fid: str) -> None:
         from store import _today
-        key = (_today(), fid)
+        key = (_today(), self.index.resolve(fid))
         if key not in self.hit_pending and len(self.hit_pending) >= 4096:
             self.hit_unconfirmed += 1
             return
@@ -396,7 +396,7 @@ class Ctx:
             if len(self.wl_cache) > 5000:
                 self.wl_cache.clear()
             self.wl_cache[uid] = list((await self.store.get_user(uid)).get("wl", []))
-        return self.wl_cache[uid]
+        return list(dict.fromkeys(self.index.resolve(fid) for fid in self.wl_cache[uid]))
 
     async def save_watchlist(self, uid: int, ids: list[str]) -> None:
         self.wl_cache[uid] = ids

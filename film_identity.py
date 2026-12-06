@@ -20,7 +20,7 @@ ID = re.compile(r"[0-9a-f]{10}")
 
 def source_digest(rows):
     values = sorted((str(r["_id"]), str(r.get("n", "")), str(r.get("x") or ""),
-                     int(r.get("z") or 0), int(r.get("c") or 0), int(r.get("m") or 0))
+                     int(r.get("z") or 0), int(r.get("c") or 0), int(r.get("m") or 0), str(r.get("cap") or ""))
                     for r in rows)
     return hashlib.sha256(json.dumps(values, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
 

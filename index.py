@@ -100,6 +100,7 @@ class FilmIndex:
         self._db = sqlite3.connect(path, check_same_thread=False)
         self._db.executescript(_SCHEMA)
         self._lock = threading.RLock()
+        self._redirects: dict[str, str] = {}
         self._vocab: dict[str, int] = {}                    # word -> names containing it
         self._wtri: dict[str, list[str]] = defaultdict(list)  # trigram -> words
         for (w, c) in self._db.execute("SELECT word, COUNT(*) FROM posting GROUP BY word"):
@@ -148,8 +149,35 @@ class FilmIndex:
                 self._upsert(self._db.cursor(), title, year, count, hits, aliases, fid)
                 self._db.commit()
 
+    def load_redirects(self, redirects):
+        with self._lock:
+            self._redirects = dict(redirects)
+
+    def add_redirect(self, source, target):
+        with self._lock:
+            if source != target:
+                self._redirects[source] = target
+
+    def resolve(self, fid):
+        """A live physical identity always wins; follow only bounded retired links."""
+        with self._lock:
+            if fid not in self._redirects:
+                return fid
+            original, visited = fid, set()
+            for _ in range(16):
+                if fid in visited:
+                    return original
+                visited.add(fid)
+                if self._db.execute("SELECT 1 FROM film WHERE fid=?", (fid,)).fetchone():
+                    return fid
+                if fid not in self._redirects:
+                    return original
+                fid = self._redirects[fid]
+            return original
+
     def get(self, fid: str) -> Film | None:
         with self._lock:
+            fid = self.resolve(fid)
             row = self._db.execute(f"SELECT {_FILM_COLS} FROM film f WHERE f.fid=?", (fid,)).fetchone()
         return Film(*row) if row else None
 

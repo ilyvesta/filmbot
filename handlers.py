@@ -35,7 +35,7 @@ GROUPS = (ChatType.GROUP, ChatType.SUPERGROUP)
 ADMIN_CMDS = ["perf", "setseries", "setseriesgroup", "groupsettings", "donorsettings", "delreq", "setsummary", "purgeseries", "stats", "forcesub", "settings", "index", "indexstop", "requests", "misses", "alias", "ban",
               "unban", "dedupe", "skipped", "reparse", "picks", "curated", "customize", "setwelcome", "setabout", "setimage",
               "clearimage", "setlinks", "clearlinks", "setfooter", "setpicks", "preview",
-              "donor", "setdonate", "setcontact", "addpromo", "delpromo", "promos", "underscoreaudit", "digest", "setupdatechannel", "recoversizes", "images", "survey", "parserrules", "testparse", "settitle", "setyear", "locktitle", "unlocktitle", "reparsefile", "reparsefilm", "dbsize", "catalogueaudit", "duplicatepreview", "filmids"]
+              "donor", "setdonate", "setcontact", "addpromo", "delpromo", "promos", "underscoreaudit", "digest", "setupdatechannel", "recoversizes", "images", "survey", "parserrules", "testparse", "settitle", "setyear", "locktitle", "unlocktitle", "reparsefile", "reparsefilm", "dbsize", "catalogueaudit", "duplicatepreview", "filmids", "filmrepair"]
 AD_CHOICES = [0, 5, 10, 15, 30, 60]
 TTL_CHOICES = [2, 3, 4, 6, 10]
 REQUEST_PINGS = {5, 10, 25, 50, 100, 250}
@@ -384,6 +384,7 @@ def _preserve_group_badge(msg, text):
 
 
 async def load_variants(ctx: Ctx, fid: str) -> list[FileRec]:
+    fid = ctx.index.resolve(fid)
     cached = ctx.variant_cache.get(fid)
     if cached is not None:
         ctx.variant_hits += 1
@@ -405,6 +406,7 @@ async def _open_film_by_id(ctx: Ctx, show, uid: int, fid: str) -> None:
         return
     film = ctx.index.get(fid)
     if film:
+        fid = film.id
         title, year = film.title, film.year
     else:
         row = await ctx.store.get_film(fid)
@@ -2789,6 +2791,10 @@ async def on_admin_cmd(ctx: Ctx, client, m) -> None:
     cmd, args = m.command[0].lower(), m.command[1:]
     say = lambda t, rows=None: m.reply_text(t, parse_mode=HTML, reply_markup=kb(rows))   # noqa: E731
 
+    if cmd == "filmrepair":
+        from film_repair import command
+        await command(ctx, client, args, say)
+        return
     from film_upgrade import admin_command
     if await admin_command(ctx, client, m, cmd, args, say):
         return

@@ -17,6 +17,8 @@ async def load_index(ctx: Ctx) -> None:
     try:
         from film_upgrade import load_title_locks
         await load_title_locks(ctx)
+        from film_repair import load_redirects
+        await load_redirects(ctx)
         batch, total = [], 0
         async for d in ctx.store.iter_films():
             if not d["n"]:
