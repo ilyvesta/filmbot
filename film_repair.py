@@ -73,7 +73,9 @@ def proposed_move(source, doc, cfg, mapping=None):
         if not (promo or technical):
             if normalize(old_title)==normalize(p.title) and old_year==p.year:
                 return None,"same_identity"
-            return None, "unproven_title_change"
+            # Individual explicit year correction, not a speculative group merge.
+            if not (old_year is None and p.year is not None and normalize(old_title)==normalize(p.title)):
+                return None, "unproven_title_change"
         if technical and p.year is None:
             return None, "technical_title_without_year"
         if old_year is not None and p.year != old_year:
@@ -83,7 +85,7 @@ def proposed_move(source, doc, cfg, mapping=None):
     if target == source["_id"]:
         return None, "same_identity"
     return {"uid":doc["_id"],"digest":source_digest([doc]),"target":target,
-            "title":title,"year":year}, None
+            "title":title,"year":year,"require_existing":bool(mapping or (source.get("y") is None and normalize(source.get("t"))==normalize(title)))}, None
 
 def redirect_destination(source, files, actions, mapping, promos):
     # Only redirect a complete, single, demonstrably same-title identity.
@@ -92,6 +94,8 @@ def redirect_destination(source, files, actions, mapping, promos):
     a = actions[0]
     if mapping:
         return a["target"] if a["target"] == mapping["target"] else None
+    if source.get("y") is None and a["year"] is not None and normalize(source.get("t"))==normalize(a["title"]):
+        return a["target"]
     stripped = clean_known_title(source.get("t",""),promos)
     if (stripped != source.get("t") and normalize(stripped) == normalize(a["title"])
             and source.get("y") == a["year"]):
@@ -233,7 +237,8 @@ async def preview(ctx,client,cfg,mappings,status,plan=None):
     async def progress():
         nonlocal last_progress
         if time.monotonic()-last_progress>=5:
-            await _edit(status,summary(plan),None)
+            try: await _edit(status,summary(plan),None)
+            except Exception: log.warning("Repair progress message unavailable")
             last_progress=time.monotonic()
     # Keyset scan every film identity, including ordinary titles. A single
     # approval covers all stored action groups, with no global action cap.
@@ -263,6 +268,7 @@ async def preview(ctx,client,cfg,mappings,status,plan=None):
                 await fetch_chunk(chunk); chunk=[]; expected=0
             chunk.append(src["_id"]); expected+=src["n"]
         await fetch_chunk(chunk)
+        committed_groups=plan["group_count"]
         for source in sources:
             if getattr(ctx,"filmrepair_stop",False):
                 plan["status"]="scan_paused"; await checkpoint(db,plan); return plan
@@ -289,7 +295,7 @@ async def preview(ctx,client,cfg,mappings,status,plan=None):
                         found=[]
                         for d in files:
                             action,reason=proposed_move(source,d,cfg)
-                            if action and await target_valid(db,action): found.append(action)
+                            if action and await target_valid(db,action,require_existing=action.get("require_existing",False)): found.append(action)
                             elif action: hold("target_conflict")
                             elif reason!="same_identity": hold(reason)
                         if found:
@@ -317,7 +323,7 @@ async def preview(ctx,client,cfg,mappings,status,plan=None):
                             if not action:
                                 if reason!="same_identity": hold(reason)
                                 continue
-                            if not await target_valid(db,action,require_existing=bool(mapping)):
+                            if not await target_valid(db,action,require_existing=action.get("require_existing",False)):
                                 hold("target_conflict"); continue
                             found.append(action)
                         if found:
@@ -326,8 +332,11 @@ async def preview(ctx,client,cfg,mappings,status,plan=None):
                                 "redirect":redirect_destination(source,files,found,mapping,cfg.get("custom_promos") or []),
                                 "all_files":len(found)==len(files)})
             plan["cursor"]=sid
-            await checkpoint(db,plan)
+            if plan["group_count"] != committed_groups:
+                await checkpoint(db,plan)
+                committed_groups=plan["group_count"]
             await progress()
+        await checkpoint(db,plan)
         await asyncio.sleep(0)
     while plan["phase"]=="skips":
         if getattr(ctx,"filmrepair_stop",False):
@@ -359,7 +368,7 @@ async def apply_move(ctx,group,a,pending):
     live=await db.films.find_one({"_id":source})
     if (not current or current.get("f")!=source or source_digest([current])!=a["digest"]
             or not same_identity(live,s["t"],s.get("y")) or live.get("locked")
-            or not await target_valid(db,a)):
+            or not await target_valid(db,a,require_existing=a.get("require_existing",False))):
         if pending:
             await sync_count(ctx,source)
             await sync_count(ctx,a["target"])
@@ -473,7 +482,8 @@ async def run_apply(ctx,client,plan,cfg,status):
                 plan["pos"]+=1; plan["item"]=0; plan["started"]=False; plan["group_applied"]=0
                 await checkpoint(db,plan)
         if (plan["applied"]+plan["held"])%20==0:
-            await _edit(status,summary(plan),None)
+            try: await _edit(status,summary(plan),None)
+            except Exception: log.warning("Repair progress message unavailable")
         await asyncio.sleep(.02)
     plan["status"]="complete"; await checkpoint(db,plan)
     ctx.filmrepair_preserve=False

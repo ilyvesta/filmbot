@@ -61,8 +61,12 @@ class Identity(unittest.TestCase):
         self.assertIsNone(exact_tmdb_match("King Kong",1933,[first]))
     def test_no_unverified_yearless_merge(self):
         a,reason=proposed_move(self.source,self.files[0],{})
+        self.assertIsNone(reason)
+        self.assertTrue(a["require_existing"])
+        self.assertEqual(a["target"],self.target["_id"])
+        a,reason=proposed_move(self.source,dict(self.files[0],n="Tenet.mkv"),{})
         self.assertIsNone(a)
-        self.assertEqual(reason,"unproven_title_change")
+        self.assertEqual(reason,"same_identity")
         a,reason=proposed_move(self.source,self.files[0],{},self.row)
         self.assertIsNone(reason)
         self.assertEqual(a["target"],self.target["_id"])
