@@ -12,6 +12,7 @@ import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from html import escape
+from urllib.parse import urlencode
 
 from pyrogram import filters
 from pyrogram.enums import ChatMemberStatus, ChatType, ParseMode
@@ -35,7 +36,7 @@ GROUPS = (ChatType.GROUP, ChatType.SUPERGROUP)
 ADMIN_CMDS = ["perf", "setseries", "setseriesgroup", "groupsettings", "donorsettings", "delreq", "setsummary", "purgeseries", "stats", "forcesub", "settings", "index", "indexstop", "requests", "misses", "alias", "ban",
               "unban", "dedupe", "skipped", "reparse", "picks", "curated", "customize", "setwelcome", "setabout", "setimage",
               "clearimage", "setlinks", "clearlinks", "setfooter", "setpicks", "preview",
-              "donor", "setdonate", "setcontact", "addpromo", "delpromo", "promos", "underscoreaudit", "digest", "setupdatechannel", "recoversizes", "images", "survey", "parserrules", "testparse", "settitle", "setyear", "locktitle", "unlocktitle", "reparsefile", "reparsefilm", "dbsize", "catalogueaudit", "duplicatepreview", "filmids", "filmrepair"]
+              "donor", "setdonate", "setcontact", "addpromo", "delpromo", "promos", "underscoreaudit", "digest", "setupdatechannel", "recoversizes", "images", "survey", "parserrules", "testparse", "settitle", "setyear", "locktitle", "unlocktitle", "reparsefile", "reparsefilm", "dbsize", "catalogueaudit", "duplicatepreview", "filmids", "filmrepair", "metadata"]
 AD_CHOICES = [0, 5, 10, 15, 30, 60]
 TTL_CHOICES = [2, 3, 4, 6, 10]
 REQUEST_PINGS = {5, 10, 25, 50, 100, 250}
@@ -71,6 +72,7 @@ def reply_to(m, photo=None):
             if not _markup_error(e):
                 raise
             return await m.reply_text(_plain(text), parse_mode=ParseMode.DISABLED, reply_markup=kb(rows))
+    show.movie_message=m
     return show
 
 
@@ -423,7 +425,7 @@ async def _open_film_by_id(ctx: Ctx, show, uid: int, fid: str) -> None:
     sess.film = (fid, title, year)
     sess.variants = variants
     t, rows = await _film_view(ctx, sess)
-    await _track(ctx, await show(t, rows), sess)
+    await _track(ctx, await _initial_film_message(ctx,show,sess,t,rows), sess)
 
 
 def rec_lines(rec: FileRec) -> tuple[str, str]:
@@ -719,7 +721,7 @@ async def sweeper(ctx: Ctx, client, tick: int = 15) -> None:
 
 # ---------------------------------------------------------------- search
 async def _results_view(ctx: Ctx, s: Session):
-    back = Btn("‹ Discover", s.back) if s.back else None
+    back = Btn("‹ Home" if s.back=="nav:home" else "‹ Discover", s.back) if s.back else None
     st = await ctx.settings()
     series_grp = st.get("series_group") if s.group else None
     return ui.results_screen(s.hits, s.page, s.qkey, s.corrected, s.year_relaxed, s.year,
@@ -737,11 +739,64 @@ async def _film_view(ctx: Ctx, s: Session):
         note += f"No {s.year} version here.\n"
     watch = None if s.group else fid in await ctx.watchlist(s.owner)      # a shared group message has no single owner
     series_grp = st.get("series_group") if s.group else None
+    metadata=None
+    if not s.group:
+        ctx.note_view(s.owner,fid)
+        if st.get("metadata_enabled",True) and not await ctx.compact_cards(s.owner): metadata=ctx.cards.get(fid,title,year)
+    share_url=("https://t.me/share/url?"+urlencode({"url":f"https://t.me/{ctx.bot_username}?start=film_{fid}"})) if ctx.bot_username and not s.group else None
     return ui.film_screen(title, year, s.variants, s.vpage,
                           can_back=len(s.hits) > 1 or bool(s.header) or s.kind in ("surprise", "mylist"),
                           is_admin=ctx.is_admin(s.owner) and not s.group, fid=fid, note=note, mode=s.mode,
                           picked=fid in st["picks"], watch=watch, shuffle=s.shuffle,
-                          series_group=series_grp)
+                          series_group=series_grp, metadata=metadata,share_url=share_url)
+
+
+async def _poster_meta(ctx,s):
+    if not s.film or s.group: return None
+    st=await ctx.settings()
+    if not st.get("metadata_enabled",True) or not st.get("posters_enabled",True) or await ctx.compact_cards(s.owner): return None
+    return ctx.cards.get(*s.film)
+
+
+async def _initial_film_message(ctx,show,s,text,rows):
+    msg=getattr(show,"movie_message",None)
+    meta=await _poster_meta(ctx,s) if msg else None
+    if meta:
+        async def send(ref,**kw): return await msg.reply_photo(ref,parse_mode=HTML,**kw)
+        sent=await ctx.cards.photo(s.film[0],meta,send,text,kb(rows))
+        if sent:
+            s.poster_fid=s.film[0]
+            return sent
+    return await show(text,rows)
+
+
+async def _render_session(ctx,msg,s,text,rows):
+    # The old message stays usable until its replacement has been accepted.
+    # Only private film screens use artwork; group delivery is unchanged.
+    film_screen=bool(s.film and any((b.data or "").startswith(("s:","v:","wl:","rd:")) for row in (rows or []) for b in row))
+    meta=await _poster_meta(ctx,s) if film_screen else None
+    fid=s.film[0] if film_screen else None
+    if film_screen and s.poster_fid==fid and getattr(msg,"photo",None) and meta:
+        return await edit_of(msg)(text,rows)
+    sent=None
+    if meta:
+        async def send(ref,**kw): return await msg.reply_photo(ref,parse_mode=HTML,**kw)
+        sent=await ctx.cards.photo(fid,meta,send,text,kb(rows))
+    if sent:
+        s.poster_fid=fid
+    elif s.poster_fid and (not film_screen or fid!=s.poster_fid or not meta):
+        sent=await reply_to(msg)(text,rows)
+        s.poster_fid=None
+    else:
+        return await edit_of(msg)(text,rows)
+    await _track(ctx,sent,s)
+    ctx.sessions.drop(msg.chat.id,msg.id)
+    ctx.expiry.pop((msg.chat.id,msg.id),None)
+    try: await msg.delete()
+    except RPCError:
+        try: await msg.edit_reply_markup(reply_markup=None)
+        except RPCError: pass
+    return sent
 
 
 async def _track(ctx: Ctx, sent, sess: Session) -> None:
@@ -790,7 +845,7 @@ async def run_search(ctx: Ctx, show, owner: int, text: str, group: bool = False)
         t, rows = await _film_view(ctx, sess)
     else:
         t, rows = await _results_view(ctx, sess)
-    await _track(ctx, await show(t, rows), sess)
+    await _track(ctx, await _initial_film_message(ctx,show,sess,t,rows) if sess.film else await show(t, rows), sess)
 
 
 async def handle_query(ctx: Ctx, client, show, uid: int, text: str, group: bool = False) -> None:
@@ -1070,7 +1125,7 @@ async def on_text(ctx: Ctx, client, m) -> None:
 # ---------------------------------------------------------------- start / help / discover
 async def send_home(ctx: Ctx, m) -> None:
     s = await ctx.settings()
-    text, rows = ui.home_screen(s, getattr(m.from_user, "first_name", "") or "", len(ctx.index) if ctx.ready else 0)
+    text, rows = ui.home_screen(s, getattr(m.from_user, "first_name", "") or "", len(ctx.index) if ctx.ready else 0,ctx.bot_username)
     if await ctx.is_supporter(m.from_user.id):
         rows.append([Btn("⭐ Custom requests", "customreq:start")])
     p_imgs = s.get("page_images") or {}
@@ -1309,6 +1364,10 @@ async def _shuffle(ctx: Ctx, sess: Session, uid: int, source: str) -> bool:
     """Surprise me ('picks') or Shuffle ('wl'): a random film that hasn't come up yet in this session."""
     if source == "picks":
         ids = [f for f in (await ctx.settings())["picks"] if ctx.index.get(f)]
+        if not ids:
+            _,hits=await _discover_hits(ctx,"pop",sess)
+            if not hits: _,hits=await _discover_hits(ctx,"new",sess)
+            ids=[x[0] for x in hits]
     else:
         ids = [f for f in await ctx.watchlist(uid) if ctx.index.get(f)]
     if not ids:
@@ -1387,7 +1446,7 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
                 return
             t, rows = ui.survey_screen(0)
         else:
-            t, rows = ui.home_screen(s, cb.from_user.first_name or "", len(ctx.index))
+            t, rows = ui.home_screen(s, cb.from_user.first_name or "", len(ctx.index),ctx.bot_username)
             if msg.chat.type == ChatType.PRIVATE and await ctx.is_supporter(uid):
                 rows.append([Btn("⭐ Custom requests", "customreq:start")])
             img = p_imgs.get("welcome") or s.get("image")
@@ -1612,6 +1671,31 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
         await cb.answer()
         return
 
+    from_home=False
+    if head=="home":
+        if msg.chat.type!=ChatType.PRIVATE:
+            await cb.answer("Open the bot in private.",show_alert=True); return
+        if arg=="search":
+            await cb.answer("Send a film title in this chat. Add the year for remakes.",show_alert=True); return
+        if arg in ("prefs","compact"):
+            compact=await ctx.compact_cards(uid)
+            if arg=="compact":
+                compact=not compact; await ctx.set_compact_cards(uid,compact)
+            await edit_of(msg)("<b>Preferences</b>\n"+("Compact cards: on (text only)." if compact else "Rich cards: on when metadata is available."),[[Btn("Enable rich cards" if compact else "Use compact cards","home:compact")],[Btn("‹ Home","nav:home")]])
+            await cb.answer(); return
+        if arg not in ("recent","pop","new","sur"):
+            await cb.answer(); return
+        sess=Session(uid,"","list",[],group=False)
+        ctx.sessions.put(msg.chat.id,msg.id,sess)
+        if arg=="recent":
+            sess.header="Recently opened · since bot restart"; sess.back="nav:home"
+            for fid in ctx.recent_views.get(uid,[]):
+                f=ctx.index.get(fid)
+                if f: sess.hits.append((f.id,f.label,f.file_count))
+            t,rows=await _results_view(ctx,sess) if sess.hits else ("No recent films in this session.",[[Btn("‹ Home","nav:home")]])
+            await edit_of(msg)(t,rows); await cb.answer(); return
+        from_home=True
+        head="sur" if arg=="sur" else "dl"
     sess = ctx.sessions.get(msg.chat.id, msg.id)
     if head == "ml" and arg == "" and not (sess and sess.kind == "mylist"):      # My list, opened from the home page
         mine = Session(uid, "", "mylist", [], group=msg.chat.type in GROUPS)
@@ -1632,7 +1716,7 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
         await cb.answer("Only the person who searched can navigate these results. Tap any file button to receive it in your DM.", show_alert=True)
         return
     ctx.watch(msg.chat.id, msg.id, (await ctx.settings())["result_ttl_min"])      # activity pushes expiry back
-    show = edit_of(msg)
+    async def show(text,rows=None): return await _render_session(ctx,msg,sess,text,rows)
 
     if head == "dx":
         if sess.group and uid != sess.owner and not ctx.is_admin(uid):
@@ -1649,7 +1733,7 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
     if head == "dl":
         name, hits = await _discover_hits(ctx, arg, sess)
         sess.kind, sess.hits, sess.header, sess.back, sess.page, sess.film, sess.shuffle = \
-            "list", hits, name, "dc", 0, None, None
+            "list", hits, name, "nav:home" if from_home else "dc", 0, None, None
         if hits:
             t, rows = await _results_view(ctx, sess)
         else:
@@ -2797,6 +2881,14 @@ async def on_admin_cmd(ctx: Ctx, client, m) -> None:
 
     if getattr(ctx,"filmrepair_preserve",False) and cmd in {"index","dedupe","purgeseries","reparse","recoversizes","settitle","setyear","locktitle","unlocktitle","reparsefile","reparsefilm","parserrules","addpromo","delpromo","alias"}:
         await say("Finish or safely cancel the approved /filmrepair before changing catalogue policy or running other maintenance.")
+        return
+    if cmd == "metadata":
+        if len(args)==1 and args[0] in ("on","off"):
+            await ctx.set_setting("metadata_enabled",args[0]=="on")
+        elif len(args)==2 and args[0]=="posters" and args[1] in ("on","off"):
+            await ctx.set_setting("posters_enabled",args[1]=="on")
+        st=await ctx.settings()
+        await say(f"<b>Metadata pilot</b>\nVerified cards: {len(ctx.cards.rows):,}\nMetadata: {st.get('metadata_enabled',True)} · posters: {st.get('posters_enabled',True)}\nPhotos sent: {ctx.cards.sent} · reused: {ctx.cards.hits} · fallbacks: {ctx.cards.fallbacks}\n/metadata on|off · /metadata posters on|off\nThis product uses the TMDB API but is not endorsed or certified by TMDB.")
         return
     if cmd == "filmrepair":
         from film_repair import command
