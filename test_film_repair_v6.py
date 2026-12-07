@@ -170,5 +170,74 @@ class Journal(unittest.IsolatedAsyncioTestCase):
         plan["token"]="different"
         with self.assertRaises(RuntimeError): await checkpoint(self.db,plan)
 
+
+class Cursor:
+    def __init__(self, rows): self.rows=rows
+    def sort(self,k,d): self.rows.sort(key=lambda x:x[k],reverse=d<0); return self
+    def limit(self,n): self.rows=self.rows[:n]; return self
+    async def __aiter__(self):
+        for row in self.rows: yield copy.deepcopy(row)
+
+class ScanColl(Coll):
+    def matches(self,d,q):
+        for k,v in q.items():
+            if isinstance(v,dict) and "$gt" in v:
+                if not d.get(k) > v["$gt"]: return False
+            elif isinstance(v,dict) and "$in" in v:
+                if d.get(k) not in v["$in"]: return False
+            elif not super().matches(d,{k:v}): return False
+        return True
+    def find(self,q): return Cursor([d for d in self.rows.values() if self.matches(d,q)])
+    async def replace_one(self,q,d,upsert=False): self.rows[q["_id"]]=copy.deepcopy(d)
+
+class WholeScan(unittest.IsolatedAsyncioTestCase):
+    async def test_scan_and_apply_across_pages(self):
+        import asyncio, sys
+        from unittest.mock import patch, AsyncMock
+        import film_repair as repair
+        sources=[film("@WMR Annabelle",2014),film("@CC Jumanji",1995),film("Tenet",2020)]
+        files=[file("a",sources[0],"@WMR_Annabelle_2014_720p.mkv"),
+               file("b",sources[1],"@CC_Jumanji_1995_720p.mkv"),
+               file("c",sources[2],"Tenet.2020.720p.mkv")]
+        db=SimpleNamespace(films=ScanColl(sources),files=ScanColl(files),skips=ScanColl(),settings=ScanColl())
+        ctx=SimpleNamespace(store=SimpleNamespace(db=db),index=FilmIndex(),catalogue_lock=asyncio.Lock(),
+                            variant_cache=SimpleNamespace(invalidate=lambda _:None),filmrepair_stop=False)
+        with patch.dict(sys.modules,{"handlers":SimpleNamespace(_edit=AsyncMock())}), patch.object(repair,"PAGE_SIZE",1):
+            plan=await repair.preview(ctx,None,{}, {},None)
+            self.assertEqual((plan["checked"],plan["files"],plan["proposed"],plan["group_count"]),(3,3,2,2))
+            self.assertEqual(plan["status"],"preview")
+            self.assertEqual(db.files.rows,{f["_id"]:f for f in files})
+            plan["status"]="applying"
+            await repair.checkpoint(db,plan)
+            ctx.filmrepair_stop=True
+            await repair.run_apply(ctx,None,plan,{},None)
+            self.assertEqual(plan["status"],"paused")
+            ctx.filmrepair_stop=False
+            plan=await repair.state(db)
+            await repair.run_apply(ctx,None,plan,{},None)
+            self.assertEqual((plan["status"],plan["applied"],plan["pos"]),("complete",2,2))
+            self.assertEqual(db.files.rows["a"]["f"],fid("Annabelle",2014))
+            self.assertEqual(db.files.rows["b"]["f"],fid("Jumanji",1995))
+            self.assertEqual(db.files.rows["c"]["f"],sources[2]["_id"])
+    async def test_scan_resume_from_persisted_cursor(self):
+        import sys
+        from unittest.mock import patch, AsyncMock
+        import film_repair as repair
+        sources=[film("@WMR Annabelle",2014),film("@CC Jumanji",1995)]
+        files=[file("a",sources[0],"@WMR_Annabelle_2014_720p.mkv"),file("b",sources[1],"@CC_Jumanji_1995_720p.mkv")]
+        db=SimpleNamespace(films=ScanColl(sources),files=ScanColl(files),skips=ScanColl(),settings=ScanColl())
+        ctx=SimpleNamespace(store=SimpleNamespace(db=db),filmrepair_stop=False)
+        original=repair.plan_group
+        async def stop_after_group(*args):
+            await original(*args)
+            ctx.filmrepair_stop=True
+        with patch.dict(sys.modules,{"handlers":SimpleNamespace(_edit=AsyncMock())}),patch.object(repair,"PAGE_SIZE",1):
+            with patch.object(repair,"plan_group",stop_after_group):
+                plan=await repair.preview(ctx,None,{}, {},None)
+            self.assertEqual((plan["status"],plan["group_count"]),("scan_paused",1))
+            ctx.filmrepair_stop=False
+            plan=await repair.preview(ctx,None,{}, {},None,await repair.state(db))
+            self.assertEqual((plan["status"],plan["checked"],plan["group_count"]),("preview",2,2))
+
 if __name__=="__main__":
     unittest.main()
