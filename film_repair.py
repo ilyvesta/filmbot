@@ -14,6 +14,8 @@ import re
 import secrets
 import time
 from html import escape
+from pathlib import Path
+from collections import defaultdict
 from normalize import normalize
 from index import film_id
 from parse import (_AUDITED_HANDLE, _TECH_TITLE, parse_filename, parse_best,
@@ -32,6 +34,45 @@ SUSPICIOUS = r"^(?:@|[\s_]+@|\d{3,4}p(?:$| )|4k(?:$| )|x26[45](?:$| )|h26[45](?:
 def fingerprint(cfg, mappings):
     value = [cfg.get("custom_promos") or [], cfg.get("parser_rules") or {}, bool(cfg.get("index_series")), mappings]
     return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+TARGETED_SCOPES=("aliases","timestamps","promos","targeted")
+TARGETED_PATH=Path(__file__).with_name("targeted-movie-repairs.json")
+
+def targeted_rows(scope):
+    if scope not in TARGETED_SCOPES: raise ValueError("Unknown targeted scope")
+    if TARGETED_PATH.stat().st_size>2*1024*1024: raise ValueError("Targeted manifest exceeds limit")
+    obj=json.loads(TARGETED_PATH.read_text(encoding="utf-8"))
+    if obj.get("schema")!=1 or not isinstance(obj.get("rows"),list) or len(obj["rows"])>2000:
+        raise ValueError("Invalid targeted manifest")
+    rows=[]; seen=set()
+    for r in obj["rows"]:
+        if (r.get("kind") not in TARGETED_SCOPES[:3] or r["uid"] in seen
+                or not re.fullmatch(r"[0-9a-f]{10}",r["source"]) or not re.fullmatch(r"[0-9a-f]{10}",r["target"])
+                or r["source"]==r["target"] or type(r["year"]) is not int or r["year"]!=r["source_year"]
+                or not 1888<=r["year"]<=2100 or not normalize(r["title"])
+                or r["caption"] or str(r["ext"]).lower() not in VIDEO_EXTS|SUB_EXTS
+                or (r["kind"]=="timestamps" and (r["channel"]!=-1002477052996 or not re.match(r"^1\d{9}[._ -]+\d{1,5}[._ -]+",r["name"])))):
+            raise ValueError("Invalid or duplicate targeted evidence")
+        seen.add(r["uid"])
+        if scope=="targeted" or r["kind"]==scope: rows.append(r)
+    if any(r["target"] in {x["source"] for x in rows} for r in rows):
+        raise ValueError("Chained targeted mappings are unsafe")
+    return rows
+
+def policy_fingerprint(cfg,mappings,scope=None):
+    if scope not in TARGETED_SCOPES: return fingerprint(cfg,mappings)
+    return fingerprint(cfg,{"identity":mappings,"targeted":targeted_rows(scope)})
+
+def targeted_action(source,doc,row):
+    """Exact observed file snapshot only. No new title normalization or ingestion rules."""
+    if (source.get("locked") or source["_id"]!=row["source"] or source.get("t")!=row["source_title"]
+        or source.get("y")!=row["source_year"] or doc.get("f")!=row["source"]
+        or doc["_id"]!=row["uid"] or doc.get("n")!=row["name"] or (doc.get("x") or "")!=row["ext"]
+        or (doc.get("cap") or "")!=row["caption"] or doc.get("c")!=row["channel"]
+        or doc.get("m")!=row["message"] or doc.get("z")!=row["size"]):
+        return None
+    return {"uid":doc["_id"],"digest":source_digest([doc]),"target":row["target"],"title":row["title"],
+            "year":row["year"],"require_existing":True}
 
 def same_identity(doc, title, year):
     return bool(doc and normalize(doc.get("t")) == normalize(title) and doc.get("y") == year)
@@ -359,6 +400,51 @@ async def preview(ctx,client,cfg,mappings,status,plan=None):
     plan["status"]="preview"; await checkpoint(db,plan)
     return plan
 
+async def preview_targeted(ctx,cfg,mappings,scope,plan=None):
+    db=ctx.store.db
+    entries=defaultdict(dict)
+    for row in targeted_rows(scope): entries[row["source"]][row["uid"]]=row
+    if plan is None:
+        plan={"token":secrets.token_hex(8),"status":"scanning","config":policy_fingerprint(cfg,mappings,scope),
+              "scope":scope,"group_count":0,"pos":0,"item":0,"started":False,"pending":False,
+              "group_applied":0,"applied":0,"held":0,"checked":0,"files":0,"skips":0,
+              "proposed":0,"reasons":{},"cursor":None,"phase":"targeted"}
+        await save(db,plan)
+    plan["status"]="scanning"; await checkpoint(db,plan)
+    def hold(k,n=1): plan["reasons"][k]=plan["reasons"].get(k,0)+n
+    for sid, evidence in sorted(entries.items()):
+        if plan["cursor"] is not None and sid<=plan["cursor"]: continue
+        if getattr(ctx,"filmrepair_stop",False):
+            plan["status"]="scan_paused"; await checkpoint(db,plan); return plan
+        source=await db.films.find_one({"_id":sid})
+        plan["checked"]+=1
+        if not source or source.get("locked"):
+            hold("missing_or_locked_source",len(evidence))
+        else:
+            files=[d async for d in db.files.find({"f":sid}).limit(MAX_SOURCE_FILES+1)]
+            plan["files"]+=len(files)
+            if len(files)>MAX_SOURCE_FILES or len(files)!=source.get("n"):
+                hold("source_count_changed",len(evidence))
+            else:
+                actions=[]
+                for d in files:
+                    row=evidence.get(d["_id"])
+                    if row is None: continue
+                    a=targeted_action(source,d,row)
+                    if not a: hold("evidence_changed")
+                    elif not await target_valid(db,a,require_existing=True): hold("target_conflict")
+                    else: actions.append(a)
+                hold("no_longer_at_source",len(set(evidence)-{d["_id"] for d in files}))
+                if actions:
+                    complete=len(files)==len(actions)
+                    dests={a["target"] for a in actions}
+                    await plan_group(db,plan,{"source":{"_id":sid,"t":source["t"],"y":source.get("y")},
+                        "digest":source_digest(files),"actions":actions,"all_files":complete,
+                        "redirect":next(iter(dests)) if complete and len(dests)==1 else None})
+        plan["cursor"]=sid; await checkpoint(db,plan)
+    plan["phase"]="done"; plan["status"]="preview"; await checkpoint(db,plan)
+    return plan
+
 async def apply_move(ctx,group,a,pending):
     db=ctx.store.db; s=group["source"]; source=s["_id"]
     current=await db.files.find_one({"_id":a["uid"]})
@@ -434,7 +520,7 @@ async def retire(ctx, group):
 
 def summary(plan):
     reasons=", ".join(f"{escape(k)}: {v:,}" for k,v in sorted(plan.get("reasons",{}).items()))
-    lines=[f"<b>Film repair — {escape(plan['status'])}</b>",
+    lines=[f"<b>Film repair — {escape(plan.get('scope','all'))} · {escape(plan['status'])}</b>",
            f"Identities checked {plan['checked']:,} · files sampled {plan['files']:,} · skips checked {plan['skips']:,}",
            f"Proposed {plan['proposed']:,} · applied {plan['applied']:,} · held on apply {plan['held']:,}",
            f"Groups {plan['pos']:,}/{group_count(plan):,} · pending write: {'yes' if plan['pending'] else 'no'}"]
@@ -542,27 +628,29 @@ async def command(ctx,client,args,say):
         if plan and plan["status"] in ("applying","paused"):
             await say("Approved job cannot be discarded; resume to finish safely."); return
         await clear_plan(db,plan); await say("Preview discarded."); return
-    if action not in ("preview","apply","resume"):
-        await say("/filmrepair all (or preview) · /filmrepair apply TOKEN · /filmrepair resume · /filmrepair status · /filmrepair stop · /filmrepair discard"); return
+    if action=="audit":
+        await say("Last repair journal: "+(summary(plan) if plan else "No plan.")+"\nRead-only: no catalogue changes."); return
+    if action not in ("preview","apply","resume",*TARGETED_SCOPES):
+        await say("/filmrepair targeted · /filmrepair aliases · /filmrepair timestamps · /filmrepair promos · /filmrepair all · /filmrepair apply TOKEN · /filmrepair resume · /filmrepair status · /filmrepair stop · /filmrepair discard"); return
     ctx.maintenance="filmrepair"; ctx.filmrepair_stop=False
     try:
         cfg=await ctx.store.settings(); mappings=read_manifest()
-        if action=="preview":
+        if action=="preview" or action in TARGETED_SCOPES:
             if plan and plan["status"] in ("applying","paused"):
                 await say("Existing approved repair; /filmrepair resume first."); return
             await clear_plan(db,plan)
-            status=await say("Preparing full catalogue preview…")
-            plan=await preview(ctx,client,cfg,mappings,status)
+            status=await say("Preparing targeted evidence preview…" if action in TARGETED_SCOPES else "Preparing full catalogue preview…")
+            plan=await preview_targeted(ctx,cfg,mappings,action) if action in TARGETED_SCOPES else await preview(ctx,client,cfg,mappings,status)
             await _edit(status,summary(plan),None); return
         if action=="resume" and plan and plan["status"] in ("scanning","scan_paused"):
-            if plan["config"]!=fingerprint(cfg,mappings):
+            if plan["config"]!=policy_fingerprint(cfg,mappings,plan.get("scope")):
                 await say("Policy changed; discard the old scan and start /filmrepair all."); return
             status=await say(summary(plan))
-            plan=await preview(ctx,client,cfg,mappings,status,plan)
+            plan=await preview_targeted(ctx,cfg,mappings,plan["scope"],plan) if plan.get("scope") in TARGETED_SCOPES else await preview(ctx,client,cfg,mappings,status,plan)
             await _edit(status,summary(plan),None); return
         if not plan or (action=="apply" and (plan["status"]!="preview" or len(args)!=2 or args[1]!=plan["token"])) or (action=="resume" and plan["status"] not in ("applying","paused")):
             await say("No matching approved preview or interrupted job. /filmrepair status"); return
-        if plan["config"]!=fingerprint(cfg,mappings):
+        if plan["config"]!=policy_fingerprint(cfg,mappings,plan.get("scope")):
             await say("Parser rules or manifest changed. Do not apply stale evidence; restore the previous policy before resuming an approved job."); return
         plan["status"]="applying"; await checkpoint(db,plan)
         ctx.filmrepair_preserve=True

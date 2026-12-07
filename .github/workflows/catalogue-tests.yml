@@ -1,7 +1,7 @@
 name: Catalogue regression tests
 on:
   push:
-    branches: [v6-catalogue-repair, main]
+    branches: [v6-catalogue-repair, v6.1, main]
   workflow_dispatch:
 jobs:
   parser:
@@ -12,4 +12,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m compileall -q .
-      - run: python -m unittest -v test_catalogue_v6 test_film_repair_v6
+      - run: python -m unittest -v test_catalogue_v6 test_film_repair_v6 test_v61
