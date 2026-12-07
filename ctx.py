@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from config import Config
 from index import FilmIndex
 from store import FileRec
+from movie_cards import MovieCards
 
 
 LAGOS = timezone(timedelta(hours=1))      # Africa/Lagos has no daylight saving, so a fixed +1 is exact
@@ -64,6 +65,7 @@ class Session:
     pick_order: list = field(default_factory=list)   # this viewer's random order of the hand-picked list
     shuffle: str | None = None                  # "picks" or "wl" while Surprise me / Shuffle is showing a film
     reqs: list = field(default_factory=list)    # request keys listed on the My list page
+    poster_fid: str | None = None
     note: str = ""                              # one-off line shown above the next film page
 
 
@@ -157,6 +159,9 @@ class Ctx:
         self.variant_hits = self.variant_misses = 0
         self.stats_lock = asyncio.Lock()
         self.wl_cache: dict[int, list[str]] = {}
+        self.card_prefs: dict[int,bool] = {}
+        self.recent_views: OrderedDict[int,list[str]] = OrderedDict()
+        self.cards=MovieCards()
         self.variant_cache = VariantCache()
         self.expiry: dict[tuple[int, int], float] = {}
         self.join_ok: dict[tuple[int, int], float] = {}        # (user, channel) -> until when "joined" is trusted
@@ -394,9 +399,29 @@ class Ctx:
     async def watchlist(self, uid: int) -> list[str]:
         if uid not in self.wl_cache:
             if len(self.wl_cache) > 5000:
-                self.wl_cache.clear()
-            self.wl_cache[uid] = list((await self.store.get_user(uid)).get("wl", []))
+                self.wl_cache.clear(); self.card_prefs.clear()
+            user=await self.store.get_user(uid) or {}
+            self.wl_cache[uid] = list(user.get("wl", []))
+            self.card_prefs[uid]=bool(user.get("compact_cards"))
         return list(dict.fromkeys(self.index.resolve(fid) for fid in self.wl_cache[uid]))
+
+    async def compact_cards(self,uid: int) -> bool:
+        if uid not in self.card_prefs:
+            if len(self.card_prefs)>=5000: self.card_prefs.clear()
+            user=await self.store.get_user(uid) or {}
+            self.card_prefs[uid]=bool(user.get("compact_cards"))
+        return self.card_prefs[uid]
+
+    async def set_compact_cards(self,uid: int,value: bool):
+        await self.store.set_compact_cards(uid,value)
+        if len(self.card_prefs)>=5000: self.card_prefs.clear()
+        self.card_prefs[uid]=value
+
+    def note_view(self,uid: int,fid: str):
+        old=self.recent_views.get(uid,[])
+        self.recent_views[uid]=[fid]+[x for x in old if x!=fid][:19]
+        self.recent_views.move_to_end(uid)
+        while len(self.recent_views)>2000: self.recent_views.popitem(last=False)
 
     async def save_watchlist(self, uid: int, ids: list[str]) -> None:
         self.wl_cache[uid] = ids

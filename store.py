@@ -14,6 +14,7 @@ DEFAULTS = {
     "group_mention_only": False, "group_max_len": 60, "group_silent_miss": True,
     "welcome": None, "about": None, "image": None, "page_images": {}, "links": [], "footer": "Join: @exivum",
     "picks": [], "picks_name": "Hand-picked", "curated_lists": [], "custom_promos": [], "index_series": False,
+    "metadata_enabled": True, "posters_enabled": True,
     "series_bot": "Exivum_Series_Bot", "series_group": None, "summary_time": "08:00", "summary_last": None,
     "digest_enabled": False, "digest_auto": False, "digest_channel": None, "digest_channel_title": None,
     "digest_last_cutoff": None, "digest_post": None, "digest_cap": 15, "digest_footer": None,
@@ -323,6 +324,9 @@ class MemoryStore:
 
     async def get_user(self, uid: int) -> dict:
         return dict(self.users.get(uid, {}))
+
+    async def set_compact_cards(self,uid: int,value: bool):
+        self.users.setdefault(uid,{})["compact_cards"]=bool(value)
 
     async def set_watchlist(self, uid: int, ids: list[str]) -> None:
         self.users.setdefault(uid, {})["wl"] = list(ids)
@@ -994,6 +998,9 @@ class MongoStore:
 
     async def get_user(self, uid: int) -> dict:
         return await self.db.users.find_one({"_id": uid}) or {}
+
+    async def set_compact_cards(self,uid: int,value: bool):
+        await self.db.users.update_one({"_id":uid},{"$set":{"compact_cards":bool(value)}},upsert=True)
 
     async def set_watchlist(self, uid: int, ids: list[str]) -> None:
         await self.db.users.update_one({"_id": uid}, {"$set": {"wl": ids}}, upsert=True)

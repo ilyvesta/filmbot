@@ -10,6 +10,7 @@ from html.parser import HTMLParser
 
 from parse import button_label, detail_lines, human_size
 from payload import encode_search
+from movie_cards import metadata_lines
 
 PAGE_FILMS = 6
 PAGE_VARIANTS = 8
@@ -92,12 +93,21 @@ def pager(page: int, pages: int, prefix: str) -> list[Btn]:
     return row
 
 
-def home_screen(s: dict, name: str, films: int) -> tuple[str, Rows]:
+def home_screen(s: dict, name: str, films: int, bot_username: str = "") -> tuple[str, Rows]:
     text = fill(s.get("welcome") or DEFAULT_WELCOME, name=escape(name or "there"), mins=s["autodelete_min"] or "a few",
                 films=f"{films:,}")
-    rows: Rows = [[Btn("Discover", "dc"), Btn("How it works", "nav:help"), Btn("About", "nav:about")],
-                  [Btn("My list", "ml")],
-                  [Btn("💛 Support / Donate", "nav:donate"), Btn("🌟 Supporters Wall", "dn:wall")]]
+    if not s.get("welcome"):
+        text=f"<b>EXIVUM · Films</b>\n\nWelcome, {escape(name or 'there')}.\nSearch by title or discover something new.\n\n<b>{films:,}</b> indexed film identities."
+    rows: Rows = [[Btn("🔎 Search", "home:search"), Btn("🔥 Trending", "home:pop")],
+                  [Btn("✨ Recently added", "home:new"), Btn("🎲 Surprise me", "home:sur")],
+                  [Btn("🔖 My watchlist", "ml"), Btn("🕘 Recent activity", "home:recent")],
+                  [Btn("⚙ Preferences", "home:prefs"), Btn("Discover", "dc")]]
+    if s.get("series_bot"):
+        rows.append([Btn("📺 Switch to Series",url="https://t.me/"+str(s["series_bot"]).lstrip("@"))])
+    if bot_username and s.get("groups",True):
+        rows.append([Btn("＋ Add me to your group",url=f"https://t.me/{bot_username}?startgroup=true")])
+    rows += [[Btn("How it works", "nav:help"), Btn("About", "nav:about")],
+             [Btn("💛 Support / Donate", "nav:donate"), Btn("🌟 Supporters Wall", "dn:wall")]]
     links = [Btn(label, url=url) for label, url in s.get("links", [])]
     for i in range(0, len(links), 2):
         rows.append(links[i:i + 2])
@@ -165,7 +175,8 @@ def results_screen(hits: list[tuple[str, str, int]], page: int, query: str, corr
 def film_screen(title: str, year: int | None, variants: list, page: int, can_back: bool,
                 is_admin: bool = False, fid: str = "", note: str = "", mode: str = "",
                 picked: bool = False, watch: bool | None = None, shuffle: str | None = None,
-                series_group: str | None = None, is_supporter: bool = False, user_name: str = "") -> tuple[str, Rows]:
+                series_group: str | None = None, is_supporter: bool = False, user_name: str = "",
+                metadata: dict | None = None, share_url: str | None = None) -> tuple[str, Rows]:
     """variants: FileRec-like objects, best first. One full-width button per version.
     mode 'remove' = admin picking a file to delete."""
     pages = pages_of(len(variants), PAGE_VARIANTS)
@@ -176,7 +187,9 @@ def film_screen(title: str, year: int | None, variants: list, page: int, can_bac
     lines = []
     if is_supporter and user_name:
         lines.append(f"👤 <b>{escape(user_name)}</b> [⭐ Supporter]\n")
-    lines.extend([f"{note}{name}", f"{n} version{'s' if n != 1 else ''}", ""])
+    lines.append(f"{note}{name}")
+    if metadata and mode!="remove": lines.extend(metadata_lines(metadata)); lines.append("")
+    lines.extend([f"{n} version{'s' if n != 1 else ''}", ""])
     if is_admin and fid:
         lines.append(f"Film ID: <code>{escape(fid)}</code>")
     if mode == "remove":
@@ -200,7 +213,9 @@ def film_screen(title: str, year: int | None, variants: list, page: int, can_bac
         nav.append(Btn("Cancel", f"v:{page}"))
     else:
         if watch is not None and fid:
-            rows.append([Btn("Remove from watchlist" if watch else "Add to watchlist", f"wl:{fid}")])
+            row=[Btn("Remove from watchlist" if watch else "Add to watchlist", f"wl:{fid}")]
+            if share_url: row.append(Btn("↗ Share",url=share_url))
+            rows.append(row)
         if can_back:
             nav.append(Btn("‹ Back", "b"))
         if shuffle:
