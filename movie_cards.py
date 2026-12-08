@@ -10,8 +10,8 @@ from html import escape
 from normalize import normalize
 
 log=logging.getLogger(__name__)
-MAX_CARDS=1000
-MAX_SEED_BYTES=2*1024*1024
+MAX_CARDS=2000
+MAX_SEED_BYTES=4*1024*1024
 SEED=Path(__file__).with_name("movie-metadata.json")
 POSTER_PATH=re.compile(r"/[A-Za-z0-9_-]+\.(?:jpg|png)",re.I)
 

@@ -1,0 +1,38 @@
+name: Expand FilmBot metadata without replacing original cards
+on:
+  push:
+    branches: [metadata-v62]
+    paths: [tools/expand_metadata.py, .github/workflows/metadata-expansion.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  seed:
+    if: github.ref == 'refs/heads/metadata-v62'
+    runs-on: ubuntu-latest
+    timeout-minutes: 85
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python tools/expand_metadata.py
+        env:
+          FILM_MONGO_URI: ${{ secrets.FILM_MONGO_URI }}
+          TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
+          FILM_DB: ${{ vars.FILM_DB }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: film-metadata-expansion
+          path: |
+            movie-metadata.json
+            film-metadata-expansion.json
+      - run: python -m unittest discover -v
+      - name: Publish on development branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add movie-metadata.json film-metadata-expansion.json
+          if ! git diff --cached --quiet; then git commit -m "Retain original 1000 and add 1000 verified globally ranked films"; git push origin HEAD:metadata-v62; fi

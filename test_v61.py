@@ -79,8 +79,9 @@ class Cards(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((await ctx.store.get_user(1))["compact_cards"])
     async def test_seed_bound(self):
         cards=MovieCards()
-        self.assertEqual(len(cards.rows),1000)
-        self.assertEqual(len(set(cards.rows)),1000)
+        self.assertGreaterEqual(len(cards.rows),1000)
+        self.assertLessEqual(len(cards.rows),2000)
+        self.assertEqual(len(set(cards.rows)),len(cards.rows))
 
 class TargetedFlow(unittest.IsolatedAsyncioTestCase):
     async def test_preview_and_apply_only_frozen_files(self):
