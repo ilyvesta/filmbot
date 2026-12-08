@@ -1,0 +1,14 @@
+{
+  "original_retained": 1000,
+  "added": 1000,
+  "total": 2000,
+  "sources": {
+    "trending": 250,
+    "historical": 350,
+    "popular": 400
+  },
+  "requests": 2283,
+  "errors": {},
+  "bytes": 910438,
+  "database_writes": 0
+}
