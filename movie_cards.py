@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import re
+import time
 from pathlib import Path
 from html import escape
 from normalize import normalize
@@ -40,7 +41,7 @@ def metadata_lines(meta):
 
 class MovieCards:
     def __init__(self,path=SEED):
-        self.rows={}; self.refs={}; self.lock=asyncio.Lock()
+        self.rows={}; self.refs={}; self.retry_after={}; self.lock=asyncio.Lock()
         self.hits=0; self.sent=0; self.fallbacks=0
         try:
             if path.exists() and path.stat().st_size<=MAX_SEED_BYTES:
@@ -58,7 +59,7 @@ class MovieCards:
 
     async def photo(self,fid,meta,send,text,markup):
         """At most one image request in flight; busy or unavailable -> text."""
-        if not meta or not valid_card(meta) or self.lock.locked() or len(text)>900:
+        if not meta or not valid_card(meta) or self.lock.locked() or len(text)>900 or self.retry_after.get(fid,0)>time.monotonic():
             return None
         async with self.lock:
             ref=self.refs.get(fid)
@@ -68,9 +69,10 @@ class MovieCards:
                 photo=getattr(sent,"photo",None)
                 if photo and getattr(photo,"file_id",None):
                     self.refs[fid]=photo.file_id
+                self.retry_after.pop(fid,None)
                 self.sent+=1
                 if ref: self.hits+=1
                 return sent
             except Exception:
-                self.refs.pop(fid,None); self.fallbacks+=1
+                self.refs.pop(fid,None); self.retry_after[fid]=time.monotonic()+300; self.fallbacks+=1
                 return None

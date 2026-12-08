@@ -55,7 +55,8 @@ def targeted_rows(scope):
             raise ValueError("Invalid or duplicate targeted evidence")
         seen.add(r["uid"])
         if scope=="targeted" or r["kind"]==scope: rows.append(r)
-    if any(r["target"] in {x["source"] for x in rows} for r in rows):
+    sources={r["source"] for r in rows}
+    if any(r["target"] in sources for r in rows):
         raise ValueError("Chained targeted mappings are unsafe")
     return rows
 
@@ -629,7 +630,29 @@ async def command(ctx,client,args,say):
             await say("Approved job cannot be discarded; resume to finish safely."); return
         await clear_plan(db,plan); await say("Preview discarded."); return
     if action=="audit":
-        await say("Last repair journal: "+(summary(plan) if plan else "No plan.")+"\nRead-only: no catalogue changes."); return
+        status=await say("Checking catalogue version counts and orphan references (read-only)…")
+        try:
+            pipeline=[{"$group":{"_id":"$f","actual":{"$sum":1}}},
+                {"$lookup":{"from":"films","localField":"_id","foreignField":"_id","as":"film"}},
+                {"$project":{"actual":1,"exists":{"$size":"$film"},"stored":{"$arrayElemAt":["$film.n",0]}}},
+                {"$group":{"_id":{"$switch":{"branches":[
+                    {"case":{"$eq":["$exists",0]},"then":"orphan"},
+                    {"case":{"$eq":["$actual","$stored"]},"then":"matching"}],"default":"mismatch"}},
+                    "identities":{"$sum":1},"files":{"$sum":"$actual"}}}]
+            cursor=await db.files.aggregate(pipeline,maxTimeMS=120000)
+            rows={r["_id"]:r async for r in cursor}
+            films=await db.films.count_documents({},maxTimeMS=120000)
+            populated=rows.get("matching",{}).get("identities",0)+rows.get("mismatch",{}).get("identities",0)
+            await _edit(status,f"<b>Catalogue integrity audit</b>\nFilm identities: {films:,}\n"
+                +f"Indexed files: {sum(r['files'] for r in rows.values()):,}\n"
+                +f"Orphan files: {rows.get('orphan',{}).get('files',0):,}\n"
+                +f"Version count mismatches: {rows.get('mismatch',{}).get('identities',0):,}\n"
+                +f"Identities without indexed files: {max(0,films-populated):,}\n"
+                +"Read-only; live ingestion can change counts between queries. No title accuracy guarantee.",None)
+        except Exception:
+            log.exception("Catalogue audit failed")
+            await _edit(status,"Catalogue audit could not complete. No writes performed.",None)
+        return
     if action not in ("preview","apply","resume",*TARGETED_SCOPES):
         await say("/filmrepair targeted · /filmrepair aliases · /filmrepair timestamps · /filmrepair promos · /filmrepair all · /filmrepair apply TOKEN · /filmrepair resume · /filmrepair status · /filmrepair stop · /filmrepair discard"); return
     ctx.maintenance="filmrepair"; ctx.filmrepair_stop=False

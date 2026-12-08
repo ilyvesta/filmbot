@@ -66,6 +66,7 @@ class Session:
     shuffle: str | None = None                  # "picks" or "wl" while Surprise me / Shuffle is showing a film
     reqs: list = field(default_factory=list)    # request keys listed on the My list page
     poster_fid: str | None = None
+    poster_attempted: str | None = None
     note: str = ""                              # one-off line shown above the next film page
 
 

@@ -762,6 +762,7 @@ async def _initial_film_message(ctx,show,s,text,rows):
     msg=getattr(show,"movie_message",None)
     meta=await _poster_meta(ctx,s) if msg else None
     if meta:
+        s.poster_attempted=s.film[0]
         async def send(ref,**kw): return await msg.reply_photo(ref,parse_mode=HTML,**kw)
         sent=await ctx.cards.photo(s.film[0],meta,send,text,kb(rows))
         if sent:
@@ -779,9 +780,11 @@ async def _render_session(ctx,msg,s,text,rows):
     if film_screen and s.poster_fid==fid and getattr(msg,"photo",None) and meta:
         return await edit_of(msg)(text,rows)
     sent=None
-    if meta:
+    if meta and s.poster_attempted!=fid:
+        s.poster_attempted=fid
         async def send(ref,**kw): return await msg.reply_photo(ref,parse_mode=HTML,**kw)
         sent=await ctx.cards.photo(fid,meta,send,text,kb(rows))
+    if not film_screen: s.poster_attempted=None
     if sent:
         s.poster_fid=fid
     elif s.poster_fid and (not film_screen or fid!=s.poster_fid or not meta):
@@ -1450,7 +1453,16 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
             if msg.chat.type == ChatType.PRIVATE and await ctx.is_supporter(uid):
                 rows.append([Btn("⭐ Custom requests", "customreq:start")])
             img = p_imgs.get("welcome") or s.get("image")
-        await edit_of(msg, new_photo=img)(t, rows)
+        previous=ctx.sessions.get(msg.chat.id,msg.id)
+        if previous and previous.poster_fid and msg.chat.type==ChatType.PRIVATE:
+            sent=await reply_to(msg,photo=img)(t,rows)
+            ctx.sessions.drop(msg.chat.id,msg.id); ctx.expiry.pop((msg.chat.id,msg.id),None)
+            try: await msg.delete()
+            except RPCError:
+                try: await msg.edit_reply_markup(reply_markup=None)
+                except RPCError: pass
+        else:
+            await edit_of(msg, new_photo=img)(t, rows)
         await cb.answer()
         return
     if head == "mi":
@@ -1683,6 +1695,8 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
                 compact=not compact; await ctx.set_compact_cards(uid,compact)
             await edit_of(msg)("<b>Preferences</b>\n"+("Compact cards: on (text only)." if compact else "Rich cards: on when metadata is available."),[[Btn("Enable rich cards" if compact else "Use compact cards","home:compact")],[Btn("‹ Home","nav:home")]])
             await cb.answer(); return
+        if not ctx.ready:
+            await cb.answer(ui.WARMING,show_alert=True); return
         if arg not in ("recent","pop","new","sur"):
             await cb.answer(); return
         sess=Session(uid,"","list",[],group=False)
