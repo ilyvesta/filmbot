@@ -26,14 +26,24 @@ async def result(ctx,show,sent,group,found,started=None,artwork=None):
     if len(_recent)>=2048:_recent.popitem(last=False)
     _recent[key]=now
     try:
-        await asyncio.wait_for(react("👍" if found else "👀"),timeout=2)
-        stats.add("reaction_sent")
+        accepted=await asyncio.wait_for(react("👍" if found else "👀"),timeout=2)
+        stats.add("reaction_failed" if accepted is False else "reaction_sent")
     except Exception:stats.add("reaction_failed")
 LANGUAGE=re.compile(r"(?i)\b(?:dub(?:bed)?|dual[ -]audio|multi[ -]audio|hindi|tamil|telugu|korean|english|french|spanish|arabic)\b")
 def query_attributes(ctx,text):
     terms={x.group().casefold().replace(" ","_").replace("-","_") for x in LANGUAGE.finditer(text or "")}
     if terms:ctx.stats.add("search_language")
     for term in terms:ctx.stats.add("language_"+term)
+def mark_conversion(ctx,state,group):
+    # Count the first successful direct delivery per tracked search screen, not every file.
+    if not state:return
+    if isinstance(state,dict):
+        if not state.get("research_result") or state.get("research_converted"):return
+        state["research_converted"]=True
+    else:
+        if not getattr(state,"research_result",False) or getattr(state,"research_converted",False):return
+        state.research_converted=True
+    ctx.stats.add("converted_group" if group else "converted_private")
 def report(t):
     def n(k):return int(t.get(k,0) or 0)
     rows=["","<b>Search experience · today</b>",
@@ -49,6 +59,7 @@ def report(t):
           f"Requests closed as fulfilled: {n('request_fulfilled'):,}",
           f"Request replies delivered / attempted: {n('request_reply_sent'):,} / {n('request_reply_attempted'):,}",
           f"Corrected searches: {n('search_corrected'):,}",
+          f"Search screens with direct delivery (group / private): {n('converted_group'):,} / {n('converted_private'):,}",
           f"Available result screens (group / private): {n('available_result_group'):,} / {n('available_result_private'):,}",
           f"Results sent: {n('result_group')+n('result_private'):,}",
           f"Images sent / fallback: {n('image_sent'):,} / {n('image_fallback'):,}",
