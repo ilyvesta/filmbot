@@ -22,7 +22,7 @@ def prompt_key(message):
     lines=text.splitlines()
     if len(lines)<2 or lines[0]!="Request admin reply" or not lines[1].startswith("Key: "):return None
     key=lines[1][5:].strip()
-    return key if key and len(key.encode("utf-8"))<=50 else None
+    return key if key and len(key.encode("utf-8"))<=54 else None
 async def deliver(send,client,req,body):
     users=list(dict.fromkeys(req.get("users",[])))
     sent=0
