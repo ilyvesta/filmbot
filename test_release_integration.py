@@ -3,7 +3,7 @@ from types import SimpleNamespace as N
 from unittest.mock import AsyncMock,patch
 from artwork import image_url,image_style
 from near_duplicates import visible
-from search_experience import result,report,query_attributes,_recent
+from search_experience import result,report,query_attributes,mark_conversion,_recent
 
 class ArtworkAndDuplicates(unittest.TestCase):
     def test_verified_backdrop_and_fallback(self):
@@ -67,3 +67,17 @@ class ExperienceTests(unittest.IsolatedAsyncioTestCase):
         query_attributes(ctx,"Example Hindi dubbed")
         self.assertEqual(counts["search_language"],1)
         self.assertIn("Mean result latency", " ".join(report(counts)))
+
+    def test_conversion_counts_first_delivery_only(self):
+        counts={}
+        def add(k,n=1):counts[k]=counts.get(k,0)+n
+        ctx=N(stats=N(add=add))
+        state={"research_result":True}
+        mark_conversion(ctx,state,True)
+        mark_conversion(ctx,state,True)
+        mark_conversion(ctx,{"origin":"discover"},True)
+        self.assertEqual(counts,{"converted_group":1})
+        session=N(research_result=True)
+        mark_conversion(ctx,session,False)
+        mark_conversion(ctx,session,False)
+        self.assertEqual(counts,{"converted_group":1,"converted_private":1})
