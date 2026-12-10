@@ -62,17 +62,20 @@ class MovieCards:
         if not meta or not valid_card(meta) or self.lock.locked() or len(text)>900 or self.retry_after.get(fid,0)>time.monotonic():
             return None
         async with self.lock:
-            ref=self.refs.get(fid)
-            url="https://image.tmdb.org/t/p/w342"+meta["poster"]
+            from artwork import image_url
+            url=image_url(fid,meta,meta.get("_style","poster"),"w342")
+            if not url:return None
+            cache_key=(fid,url)
+            ref=self.refs.get(cache_key)
             try:
                 sent=await asyncio.wait_for(send(ref or url,caption=text,reply_markup=markup),timeout=5)
                 photo=getattr(sent,"photo",None)
                 if photo and getattr(photo,"file_id",None):
-                    self.refs[fid]=photo.file_id
+                    self.refs[cache_key]=photo.file_id
                 self.retry_after.pop(fid,None)
                 self.sent+=1
                 if ref: self.hits+=1
                 return sent
             except Exception:
-                self.refs.pop(fid,None); self.retry_after[fid]=time.monotonic()+300; self.fallbacks+=1
+                self.refs.pop(cache_key,None); self.retry_after[fid]=time.monotonic()+300; self.fallbacks+=1
                 return None
