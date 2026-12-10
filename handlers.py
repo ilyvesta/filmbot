@@ -627,6 +627,9 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
                 await _drop(ctx, rec)
                 await client.send_message(chat_id, "That file is gone from the channel. Try another version.")
                 return False
+            if getattr(src,"caption",None):
+                cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer, source_caption=src.caption)
+                if len(cap)>1024: cap=cap[:1020]+"…"
             if not rec.size or rec.size <= 0:
                 s_media = getattr(src, "document", None) or getattr(src, "video", None) or getattr(src, "audio", None)
                 actual_sz = int(getattr(s_media, "file_size", 0) or 0)
