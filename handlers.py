@@ -734,6 +734,18 @@ async def _results_view(ctx: Ctx, s: Session):
                              series_group=series_grp)
 
 
+def _apply_requested_quality(ctx,s):
+    from group_search import normalize_quality
+    q=getattr(s,"requested_quality",None)
+    if not q:return
+    matches=[v for v in s.variants if normalize_quality(v.res)==q]
+    if matches:
+        s.variants=matches
+        s.note=f"Showing {q} versions.\\n".replace("\\n","\n")
+    else:
+        s.note=f"No {q} version is indexed. Showing available alternatives.\n"
+        ctx.stats.add("quality_unavailable")
+
 async def _film_view(ctx: Ctx, s: Session):
     fid, title, year = s.film
     st = await ctx.settings()
@@ -751,11 +763,13 @@ async def _film_view(ctx: Ctx, s: Session):
         if st.get("group_metadata_enabled",True): metadata=ctx.cards.get(fid,title,year)
     elif st.get("metadata_enabled",True) and not await ctx.compact_cards(s.owner): metadata=ctx.cards.get(fid,title,year)
     share_url=("https://t.me/share/url?"+urlencode({"url":f"https://t.me/{ctx.bot_username}?start=film_{fid}"})) if ctx.bot_username and not s.group else None
-    return ui.film_screen(title, year, s.variants, s.vpage,
+    text,rows=ui.film_screen(title, year, s.variants, s.vpage,
                           can_back=len(s.hits) > 1 or bool(s.header) or s.kind in ("surprise", "mylist"),
                           is_admin=ctx.is_admin(s.owner) and not s.group, fid=fid, note=note, mode=s.mode,
                           picked=fid in st["picks"], watch=watch, shuffle=s.shuffle,
                           series_group=series_grp, metadata=metadata,share_url=share_url)
+    if getattr(s,"requested_quality",None):rows.insert(max(0,len(rows)-1),[Btn("Show all qualities","qa:all")])
+    return text,rows
 
 
 async def _poster_meta(ctx,s):
@@ -819,16 +833,20 @@ async def _track(ctx: Ctx, sent, sess: Session) -> None:
 
 @_timed("search")
 async def run_search(ctx: Ctx, show, owner: int, text: str, group: bool = False) -> None:
-    res = await asyncio.to_thread(ctx.index.search, text, 30)     # up to 5 pages of films
+    from group_search import quality_query,allow_miss
+    title_query,quality=quality_query(text)
+    res = await asyncio.to_thread(ctx.index.search, title_query, 30)     # up to 5 pages of films
     if res.kind == "empty":
         if not group:
             await show(ui.EMPTY_QUERY)
         return
     ctx.count_search(owner)
+    ctx.stats.add("search_group" if group else "search_private")
+    if quality:ctx.stats.add("search_quality")
     if res.kind == "none":
         # Search retry (Item 10)
         from parse import clean_query_retry
-        for cand in clean_query_retry(text):
+        for cand in clean_query_retry(title_query):
             r2 = await asyncio.to_thread(ctx.index.search, cand, 30)
             if r2.kind != "none" and r2.hits:
                 res = r2
@@ -836,25 +854,29 @@ async def run_search(ctx: Ctx, show, owner: int, text: str, group: bool = False)
                 break
 
     if res.kind == "none":
+        st = await ctx.settings()
+        if group and not allow_miss(st,text,"movie"):
+            ctx.stats.add("group_ignored_miss")
+            return
         await ctx.store.add_miss(res.query, owner)
         ctx.stats.add("m")
-        st = await ctx.settings()
-        if group:
-            has_year = bool(re.search(r'\b(1[89]\d\d|20\d\d)\b', text))
-            if st.get("group_silent_miss", True) and not has_year:
-                return  # Silent miss in groups: do not spam group chats when configured
+        ctx.stats.add("miss_group" if group else "miss_private")
         t, rows = ui.not_found_screen(text, st.get("series_bot"))
         sent = await show(t, rows)
         await _track(ctx, sent, Session(owner, text, "none", [], qkey=res.query, group=group))
         if group:
             ctx.watch(sent.chat.id, sent.id, 1)
         return
+    ctx.stats.add("search_hit_group" if group else "search_hit_private")
+    if res.corrected:ctx.stats.add("search_corrected")
     hits = [(h.film.id, h.film.label, h.film.file_count) for h in res.hits]
     sess = Session(owner, text, res.kind, hits, res.corrected, res.year, res.year_relaxed, qkey=res.query,
                    group=group)
+    sess.requested_quality=quality
     if res.kind == "match":
         f = res.hits[0].film
         sess.film, sess.variants = (f.id, f.title, f.year), await load_variants(ctx, f.id)
+        _apply_requested_quality(ctx,sess)
         t, rows = await _film_view(ctx, sess)
     else:
         t, rows = await _results_view(ctx, sess)
@@ -933,6 +955,20 @@ async def on_text(ctx: Ctx, client, m) -> None:
     if not m.from_user or m.from_user.id in ctx.banned:
         return
     uid, text = m.from_user.id, (m.text or "").strip()
+    if m.chat.type==ChatType.PRIVATE and ctx.is_admin(uid) and getattr(m,"reply_to_message",None):
+        from request_replies import prompt_key,deliver as deliver_request_reply
+        rep=m.reply_to_message
+        key=prompt_key(rep)
+        me=getattr(client,"me",None)
+        if key and me and getattr(getattr(rep,"from_user",None),"id",None)==getattr(me,"id",None):
+            if not text or len(text)>2000 or text.casefold() in ("cancel","stop"):
+                await m.reply_text("Reply cancelled or invalid. Nothing sent.");return
+            req=await ctx.store.get_request(key)
+            if not req or not req.get("open"):
+                await m.reply_text("Request no longer open.");return
+            sent,total=await deliver_request_reply(_send,client,req,text)
+            await m.reply_text(f"Reply delivered to {sent}/{total} requester(s). Request remains open.")
+            return
     if await _supporter_reply(ctx, client, m):
         return
     if m.chat.type == ChatType.PRIVATE and ctx.is_admin(uid) and uid in ctx.pending_digest_channel:
@@ -1784,6 +1820,7 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
             return
         sess.film, sess.vpage, sess.mode, sess.shuffle = (film.id, film.title, film.year), 0, "", None
         sess.variants = await load_variants(ctx, film.id)
+        _apply_requested_quality(ctx,sess)
         t, rows = await _film_view(ctx, sess)
         await show(t, rows)
     elif head == "sur":
@@ -1826,6 +1863,11 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
             await ctx.store.cancel_request(sess.reqs[int(rest)], uid)
         t, rows = await _mylist_view(ctx, uid, sess, page)
         await show(t, rows)
+    elif head == "qa" and arg=="all" and sess.film:
+        sess.requested_quality=None; sess.vpage=0
+        sess.variants=await load_variants(ctx,sess.film[0])
+        t,rows=await _film_view(ctx,sess)
+        await show(t,rows)
     elif head == "v" and arg.isdigit() and sess.film:
         sess.vpage, sess.mode = int(arg), ""
         t, rows = await _film_view(ctx, sess)
@@ -2176,7 +2218,9 @@ async def _admin_cb(ctx: Ctx, client, cb, head: str, arg: str) -> None:
         elif arg == "men":
             await ctx.set_setting("group_mention_only", not s.get("group_mention_only", False))
         elif arg == "sil":
-            await ctx.set_setting("group_silent_miss", not s.get("group_silent_miss", True))
+            from group_search import miss_mode
+            modes=("silent","smart","all")
+            await ctx.set_setting("group_miss_mode",modes[(modes.index(miss_mode(s))+1)%len(modes)])
         elif arg == "meta":
             await ctx.set_setting("group_metadata_enabled", not s.get("group_metadata_enabled", True))
         elif arg == "img":
@@ -2246,7 +2290,37 @@ async def _admin_cb(ctx: Ctx, client, cb, head: str, arg: str) -> None:
             await show(f"🗑️ <b>Request deleted by {escape(cb.from_user.first_name)}</b>")
             await cb.answer("Request deleted.")
         elif action == "rep":
-            await cb.answer("To reply to requesters: simply Reply to this message in Telegram with your text!", show_alert=True)
+            from request_replies import menu
+            t,rows=menu(qkey,req)
+            if await _send(client,cb.from_user.id,t,rows):
+                await cb.answer("Reply options sent to your private chat.")
+            else:
+                await cb.answer("Open the bot privately and press Start first.",show_alert=True)
+        elif action == "cancel":
+            if cb.message.chat.type!=ChatType.PRIVATE or cb.message.chat.id!=cb.from_user.id:
+                await cb.answer("Open the bot privately.",show_alert=True);return
+            await show("Reply cancelled. Request unchanged.")
+            await cb.answer()
+        elif action == "custom":
+            from request_replies import prompt
+            if cb.message.chat.type!=ChatType.PRIVATE or cb.message.chat.id!=cb.from_user.id:
+                await cb.answer("Open the bot privately.",show_alert=True);return
+            await _send_reply_prompt(client,cb.from_user.id,prompt(qkey))
+            await show("Reply to the new private prompt. Request unchanged.")
+            await cb.answer()
+        elif re.fullmatch(r"[pc][0-7]",action):
+            from request_replies import TEMPLATES,deliver,menu
+            if cb.message.chat.type!=ChatType.PRIVATE or cb.message.chat.id!=cb.from_user.id:
+                await cb.answer("Open the bot privately.",show_alert=True);return
+            idx=int(action[1]);label,body=TEMPLATES[idx]
+            if action.startswith("p"):
+                await show(f"<b>{escape(label)}</b>\n{escape(req['text'])}\n\n{escape(body)}",[[Btn("Send reply",f"ar:c{idx}:{qkey}"),Btn("Cancel",f"ar:cancel:{qkey}")]])
+                await cb.answer();return
+            # Disable the confirmation button before delivery to reduce accidental repeat sends.
+            await show("Sending reply…")
+            sent,total=await deliver(_send,client,req,body)
+            await show(f"Reply delivered to {sent}/{total} requester(s). Request remains open.")
+            await cb.answer()
         return
     elif head == "rqpg":
         page = int(arg) if arg.isdigit() else 0
