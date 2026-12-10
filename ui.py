@@ -382,6 +382,8 @@ def group_settings_screen(s: dict) -> tuple[str, Rows]:
         f"Group Replies: <b>{'ON' if s.get('groups', True) else 'OFF'}</b>\n"
         f"Mention Only: <b>{'ON' if s.get('group_mention_only', False) else 'OFF'}</b>\n"
         f"Silent on No Match: <b>{'ON' if s.get('group_silent_miss', True) else 'OFF'}</b>\n"
+        f"Group Metadata: <b>{'ON' if s.get('group_metadata_enabled', True) else 'OFF'}</b>\n"
+        f"Group Images: <b>{'ON' if s.get('group_images_enabled', True) else 'OFF'}</b>\n"
         f"Max Query Length: <b>{s.get('group_max_len', 60)} chars</b>\n"
         f"Series Group: <b>{escape(s.get('series_group') or 'Not set')}</b>\n\n"
         "To set series group: <code>/setseriesgroup https://t.me/...</code>"
@@ -391,6 +393,8 @@ def group_settings_screen(s: dict) -> tuple[str, Rows]:
          Btn(f"Mention-Only: {'ON' if s.get('group_mention_only', False) else 'OFF'}", "gst:men")],
         [Btn(f"Silent Miss: {'ON' if s.get('group_silent_miss', True) else 'OFF'}", "gst:sil"),
          Btn(f"Max Len: {s.get('group_max_len', 60)}", "gst:len")],
+        [Btn(f"Metadata: {'ON' if s.get('group_metadata_enabled', True) else 'OFF'}", "gst:meta"),
+         Btn(f"Images: {'ON' if s.get('group_images_enabled', True) else 'OFF'}", "gst:img")],
         [Btn("‹ Settings", "st:refresh"), Btn("Close", "dx")]
     ]
     return text, rows
