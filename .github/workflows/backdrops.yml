@@ -2,7 +2,7 @@ name: Verified TMDB backdrop enrichment
 on:
   push:
     branches: [v6.3]
-    paths: ['.github/workflows/backdrops.yml']
+    paths: ['.github/workflows/backdrops.yml','tools/backdrop_seed.py']
   workflow_dispatch:
 permissions:
   contents: write
