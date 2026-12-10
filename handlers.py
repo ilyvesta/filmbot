@@ -750,6 +750,10 @@ async def _film_view(ctx: Ctx, s: Session):
     fid, title, year = s.film
     st = await ctx.settings()
     note, s.note = s.note, ""
+    if st.get("hide_near_duplicates",False) and not s.mode:
+        from near_duplicates import visible
+        s.variants,hidden=visible(s.variants)
+        if hidden:ctx.stats.add("duplicate_hidden",hidden)
     q=getattr(s,"requested_quality",None)
     if q:note+=(f"No {q} version is indexed. Showing available alternatives.\n" if getattr(s,"quality_missing",False) else f"Showing {q} versions.\n")
     if s.corrected:
@@ -781,7 +785,11 @@ async def _poster_meta(ctx,s):
     if s.group:
         if not st.get("group_metadata_enabled",True) or not st.get("group_images_enabled",True): return None
     elif not st.get("metadata_enabled",True) or not st.get("posters_enabled",True) or await ctx.compact_cards(s.owner): return None
-    return ctx.cards.get(*s.film)
+    from artwork import image_style
+    style=image_style(st,s.group)
+    if style=="text":return None
+    meta=ctx.cards.get(*s.film)
+    return dict(meta,_style=style) if meta else None
 
 
 async def _initial_film_message(ctx,show,s,text,rows):
@@ -837,6 +845,7 @@ async def _track(ctx: Ctx, sent, sess: Session) -> None:
 @_timed("search")
 async def run_search(ctx: Ctx, show, owner: int, text: str, group: bool = False) -> None:
     from group_search import quality_query,allow_miss
+    started=time.monotonic()
     title_query,quality=quality_query(text)
     res = await asyncio.to_thread(ctx.index.search, title_query, 30)     # up to 5 pages of films
     if res.kind == "empty":
@@ -869,6 +878,8 @@ async def run_search(ctx: Ctx, show, owner: int, text: str, group: bool = False)
         await _track(ctx, sent, Session(owner, text, "none", [], qkey=res.query, group=group))
         if group:
             ctx.watch(sent.chat.id, sent.id, 1)
+        from search_experience import result
+        await result(ctx,show,sent,group,False,started)
         return
     ctx.stats.add("search_hit_group" if group else "search_hit_private")
     if res.corrected:ctx.stats.add("search_corrected")
@@ -883,7 +894,10 @@ async def run_search(ctx: Ctx, show, owner: int, text: str, group: bool = False)
         t, rows = await _film_view(ctx, sess)
     else:
         t, rows = await _results_view(ctx, sess)
-    await _track(ctx, await _initial_film_message(ctx,show,sess,t,rows) if sess.film else await show(t, rows), sess)
+    sent=await _initial_film_message(ctx,show,sess,t,rows) if sess.film else await show(t,rows)
+    await _track(ctx,sent,sess)
+    from search_experience import result
+    await result(ctx,show,sent,group,not (getattr(sess,"quality_missing",False) or res.year_relaxed),started,True if sess.poster_attempted else None)
 
 
 async def handle_query(ctx: Ctx, client, show, uid: int, text: str, group: bool = False) -> None:
@@ -2239,6 +2253,14 @@ async def _admin_cb(ctx: Ctx, client, cb, head: str, arg: str) -> None:
             await ctx.set_setting("group_metadata_enabled", not s.get("group_metadata_enabled", True))
         elif arg == "img":
             await ctx.set_setting("group_images_enabled", not s.get("group_images_enabled", True))
+        elif arg in ("style","privateart"):
+            from artwork import image_style,next_style
+            group=arg=="style"
+            await ctx.set_setting("group_image_style" if group else "private_image_style",next_style(image_style(s,group)))
+        elif arg == "react":
+            await ctx.set_setting("group_reactions",not s.get("group_reactions",False))
+        elif arg == "dupes":
+            await ctx.set_setting("hide_near_duplicates",not s.get("hide_near_duplicates",False))
         elif arg == "len":
             lens = [40, 60, 80, 100]
             cur = s.get("group_max_len", 60)
@@ -3036,6 +3058,8 @@ async def on_admin_cmd(ctx: Ctx, client, m) -> None:
         lines += ["", f"<b>Today</b>  ({day}, Lagos time)", f"Users active: {t.get('u', 0):,}",
                   f"New users: {t.get('n', 0):,}", f"Searches: {t.get('s', 0):,}", f"Files sent: {t.get('f', 0):,}",
                   f"Requests: {t.get('r', 0):,}"]
+        from search_experience import report
+        lines+=report(t)
         top = []
         for fid, n in (await ctx.store.top_films(7, 5)):
             f = ctx.index.get(fid)
