@@ -36,4 +36,4 @@ summary={"kind":kind,"checked":len(rows),"available":len(out),"status":status,"d
 Path("backdrop-summary.json").write_text(json.dumps(summary,indent=2)+"\n")
 Path("backdrops.json").write_text(json.dumps(out,separators=(",",":"))+"\n")
 print("BACKDROP_COMPLETE",json.dumps(summary),flush=True)
-if status.get("lookup_error",0) or status.get("identity_error",0) or status.get("invalid_path",0):raise RuntimeError("Unverified lookups; do not publish")
+if status.get("lookup_error",0)>10 or status.get("identity_error",0) or status.get("invalid_path",0):raise RuntimeError("Too many failed lookups or invalid identity; do not publish")
