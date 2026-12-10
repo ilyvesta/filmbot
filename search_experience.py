@@ -1,5 +1,5 @@
 """Optional best-effort reactions and aggregated search-result measurements."""
-import asyncio,time
+import asyncio,time,re
 from collections import OrderedDict
 _recent=OrderedDict()
 async def result(ctx,show,sent,group,found,started=None,artwork=None):
@@ -26,6 +26,9 @@ async def result(ctx,show,sent,group,found,started=None,artwork=None):
         await asyncio.wait_for(react("👍" if found else "👀"),timeout=2)
         stats.add("reaction_sent")
     except Exception:stats.add("reaction_failed")
+LANGUAGE=re.compile(r"(?i)\b(?:dub(?:bed)?|dual[ -]audio|multi[ -]audio|hindi|tamil|telugu|korean|english|french|spanish|arabic)\b")
+def query_attributes(ctx,text):
+    if LANGUAGE.search(text or ""):ctx.stats.add("search_language")
 def report(t):
     def n(k):return int(t.get(k,0) or 0)
     rows=["","<b>Search experience · today</b>",
@@ -34,6 +37,12 @@ def report(t):
           f"Recognized misses (group / private): {n('miss_group'):,} / {n('miss_private'):,}",
           f"Suppressed group misses: {n('group_ignored_miss'):,}",
           f"Quality queries / unavailable: {n('search_quality'):,} / {n('quality_unavailable'):,}",
+          f"Language-related queries: {n('search_language'):,}",
+          f"Unavailable series versions: {n('version_unavailable'):,}",
+          f"File taps (group / private): {n('file_tap_group'):,} / {n('file_tap_private'):,}",
+          f"Direct group deliveries / handovers: {n('group_delivery_direct'):,} / {n('group_delivery_handover'):,}",
+          f"Requests closed as fulfilled: {n('request_fulfilled'):,}",
+          f"Request replies delivered / attempted: {n('request_reply_sent'):,} / {n('request_reply_attempted'):,}",
           f"Corrected searches: {n('search_corrected'):,}",
           f"Results sent: {n('result_group')+n('result_private'):,}",
           f"Images sent / fallback: {n('image_sent'):,} / {n('image_fallback'):,}",
