@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace as N
-from unittest.mock import AsyncMock,patch
+from unittest.mock import AsyncMock,Mock,patch
 from ctx import Session
 from store import FileRec,DEFAULTS
 from handlers import run_search,_poster_meta,_apply_requested_quality
@@ -13,7 +13,7 @@ class HandlerFlows(unittest.IsolatedAsyncioTestCase):
         return N(index=N(search=lambda *a:res),stats=N(add=add),count_search=lambda uid:None,
                  store=N(add_miss=AsyncMock()),settings=AsyncMock(return_value=dict(DEFAULTS,group_miss_mode="smart")),
                  cards=N(get=lambda *a:{"tmdb":7,"poster":"/p.jpg"}),compact_cards=AsyncMock(return_value=False),
-                 watch=lambda *a:None,counts=counts)
+                 watch=lambda *a:None,observe=Mock(),counts=counts)
     async def test_real_group_miss_dispatch(self):
         ctx=self.ctx(N(kind="none",query="unknown",hits=[]))
         sent=N(chat=N(id=-1),id=2,photo=None)
@@ -28,6 +28,7 @@ class HandlerFlows(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(any(b.data=="rq" or (b.data or "").startswith("rq:") for row in show.await_args.args[1] for b in row))
         self.assertEqual(ctx.counts["group_ignored_miss"],1)
         self.assertEqual(ctx.counts["miss_group"],1)
+        self.assertEqual(ctx.observe.call_count,2)
     async def test_independent_group_artwork(self):
         ctx=self.ctx(None)
         settings=dict(DEFAULTS,group_metadata_enabled=False,private_image_style="banner")
