@@ -1,0 +1,35 @@
+name: Recover verified 5000 movie metadata artifact
+on:
+  push:
+    branches: [metadata-v64]
+    paths: ['.github/workflows/recover-metadata-5000.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/metadata-v64'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: metadata-5000
+          run-id: 48641433985
+          github-token: ${{ github.token }}
+          path: recovered
+      - run: python tools/recover_metadata_5000.py
+      - run: python -m compileall -q . && python -m unittest discover -v -p 'test_*.py'
+      - name: Publish recovered and tested bundle
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add movie-metadata.json backdrops.json film-metadata-expansion.json
+          git commit -m "Bundle recovered 5000 verified movie metadata records and 4905 backdrops"
+          git push origin HEAD:metadata-v64
