@@ -373,6 +373,8 @@ def _supporter_show(show, name):
     prefix = f'⭐ Supporter · {escape(" ".join(str(name or "Supporter").split())[:60])}\n\n'
     async def wrapped(text, rows=None):
         return await show(prefix + text, rows)
+    wrapped.movie_message=getattr(show,"movie_message",None)
+    wrapped.movie_prefix=prefix
     return wrapped
 
 
@@ -742,7 +744,9 @@ async def _film_view(ctx: Ctx, s: Session):
     metadata=None
     if not s.group:
         ctx.note_view(s.owner,fid)
-        if st.get("metadata_enabled",True) and not await ctx.compact_cards(s.owner): metadata=ctx.cards.get(fid,title,year)
+    if s.group:
+        if st.get("group_metadata_enabled",True): metadata=ctx.cards.get(fid,title,year)
+    elif st.get("metadata_enabled",True) and not await ctx.compact_cards(s.owner): metadata=ctx.cards.get(fid,title,year)
     share_url=("https://t.me/share/url?"+urlencode({"url":f"https://t.me/{ctx.bot_username}?start=film_{fid}"})) if ctx.bot_username and not s.group else None
     return ui.film_screen(title, year, s.variants, s.vpage,
                           can_back=len(s.hits) > 1 or bool(s.header) or s.kind in ("surprise", "mylist"),
@@ -752,9 +756,11 @@ async def _film_view(ctx: Ctx, s: Session):
 
 
 async def _poster_meta(ctx,s):
-    if not s.film or s.group: return None
+    if not s.film: return None
     st=await ctx.settings()
-    if not st.get("metadata_enabled",True) or not st.get("posters_enabled",True) or await ctx.compact_cards(s.owner): return None
+    if s.group:
+        if not st.get("group_metadata_enabled",True) or not st.get("group_images_enabled",True): return None
+    elif not st.get("metadata_enabled",True) or not st.get("posters_enabled",True) or await ctx.compact_cards(s.owner): return None
     return ctx.cards.get(*s.film)
 
 
@@ -764,7 +770,7 @@ async def _initial_film_message(ctx,show,s,text,rows):
     if meta:
         s.poster_attempted=s.film[0]
         async def send(ref,**kw): return await msg.reply_photo(ref,parse_mode=HTML,**kw)
-        sent=await ctx.cards.photo(s.film[0],meta,send,text,kb(rows))
+        sent=await ctx.cards.photo(s.film[0],meta,send,getattr(show,"movie_prefix","")+text,kb(rows))
         if sent:
             s.poster_fid=s.film[0]
             return sent
@@ -773,13 +779,14 @@ async def _initial_film_message(ctx,show,s,text,rows):
 
 async def _render_session(ctx,msg,s,text,rows):
     # The old message stays usable until its replacement has been accepted.
-    # Only private film screens use artwork; group delivery is unchanged.
+    # Group and private film screens use independent artwork settings.
     film_screen=bool(s.film and any((b.data or "").startswith(("s:","v:","wl:","rd:")) for row in (rows or []) for b in row))
     meta=await _poster_meta(ctx,s) if film_screen else None
     fid=s.film[0] if film_screen else None
     if film_screen and s.poster_fid==fid and getattr(msg,"photo",None) and meta:
         return await edit_of(msg)(text,rows)
     sent=None
+    text=_preserve_group_badge(msg,text)
     if meta and s.poster_attempted!=fid:
         s.poster_attempted=fid
         async def send(ref,**kw): return await msg.reply_photo(ref,parse_mode=HTML,**kw)
@@ -2167,6 +2174,10 @@ async def _admin_cb(ctx: Ctx, client, cb, head: str, arg: str) -> None:
             await ctx.set_setting("group_mention_only", not s.get("group_mention_only", False))
         elif arg == "sil":
             await ctx.set_setting("group_silent_miss", not s.get("group_silent_miss", True))
+        elif arg == "meta":
+            await ctx.set_setting("group_metadata_enabled", not s.get("group_metadata_enabled", True))
+        elif arg == "img":
+            await ctx.set_setting("group_images_enabled", not s.get("group_images_enabled", True))
         elif arg == "len":
             lens = [40, 60, 80, 100]
             cur = s.get("group_max_len", 60)
