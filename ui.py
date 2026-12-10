@@ -378,11 +378,13 @@ def digest_settings_screen(s: dict) -> tuple[str, Rows]:
 
 
 def group_settings_screen(s: dict) -> tuple[str, Rows]:
+    from group_search import miss_mode
+    mode=miss_mode(s)
     text = (
         "<b>Group Settings</b>\n\n"
         f"Group Replies: <b>{'ON' if s.get('groups', True) else 'OFF'}</b>\n"
         f"Mention Only: <b>{'ON' if s.get('group_mention_only', False) else 'OFF'}</b>\n"
-        f"Silent on No Match: <b>{'ON' if s.get('group_silent_miss', True) else 'OFF'}</b>\n"
+        f"Missing titles: <b>{mode.title()}</b>\n"
         f"Group Metadata: <b>{'ON' if s.get('group_metadata_enabled', True) else 'OFF'}</b>\n"
         f"Group Images: <b>{'ON' if s.get('group_images_enabled', True) else 'OFF'}</b>\n"
         f"Max Query Length: <b>{s.get('group_max_len', 60)} chars</b>\n"
@@ -392,7 +394,7 @@ def group_settings_screen(s: dict) -> tuple[str, Rows]:
     rows = [
         [Btn(f"Replies: {'ON' if s.get('groups', True) else 'OFF'}", "gst:grp"),
          Btn(f"Mention-Only: {'ON' if s.get('group_mention_only', False) else 'OFF'}", "gst:men")],
-        [Btn(f"Silent Miss: {'ON' if s.get('group_silent_miss', True) else 'OFF'}", "gst:sil"),
+        [Btn(f"Misses: {mode.title()}", "gst:sil"),
          Btn(f"Max Len: {s.get('group_max_len', 60)}", "gst:len")],
         [Btn(f"Metadata: {'ON' if s.get('group_metadata_enabled', True) else 'OFF'}", "gst:meta"),
          Btn(f"Images: {'ON' if s.get('group_images_enabled', True) else 'OFF'}", "gst:img")],
