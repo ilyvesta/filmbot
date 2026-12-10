@@ -741,15 +741,17 @@ def _apply_requested_quality(ctx,s):
     matches=[v for v in s.variants if normalize_quality(v.res)==q]
     if matches:
         s.variants=matches
-        s.note=f"Showing {q} versions.\\n".replace("\\n","\n")
+        s.quality_missing=False
     else:
-        s.note=f"No {q} version is indexed. Showing available alternatives.\n"
+        s.quality_missing=True
         ctx.stats.add("quality_unavailable")
 
 async def _film_view(ctx: Ctx, s: Session):
     fid, title, year = s.film
     st = await ctx.settings()
     note, s.note = s.note, ""
+    q=getattr(s,"requested_quality",None)
+    if q:note+=(f"No {q} version is indexed. Showing available alternatives.\n" if getattr(s,"quality_missing",False) else f"Showing {q} versions.\n")
     if s.corrected:
         note += f"Showing results for <b>{escape(s.qkey)}</b>.\n"
     if s.year_relaxed and s.year:
@@ -768,7 +770,8 @@ async def _film_view(ctx: Ctx, s: Session):
                           is_admin=ctx.is_admin(s.owner) and not s.group, fid=fid, note=note, mode=s.mode,
                           picked=fid in st["picks"], watch=watch, shuffle=s.shuffle,
                           series_group=series_grp, metadata=metadata,share_url=share_url)
-    if getattr(s,"requested_quality",None):rows.insert(max(0,len(rows)-1),[Btn("Show all qualities","qa:all")])
+    if q:
+        rows.insert(max(0,len(rows)-1),[Btn("Request "+q,"qa:req")] if getattr(s,"quality_missing",False) else [Btn("Show all qualities","qa:all")])
     return text,rows
 
 
@@ -1772,7 +1775,7 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
     if sess.owner != uid and not sess.group:               # in private chat, only the owner can use this
         await cb.answer(ui.NOT_YOURS, show_alert=True)
         return
-    if sess.group and sess.owner != uid and head in ("r", "v", "b"):
+    if sess.group and sess.owner != uid and head in ("r", "v", "b", "qa"):
         await cb.answer("Only the person who searched can navigate these results. Tap any file button to receive it in your DM.", show_alert=True)
         return
     ctx.watch(msg.chat.id, msg.id, (await ctx.settings())["result_ttl_min"])      # activity pushes expiry back
@@ -1863,6 +1866,17 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
             await ctx.store.cancel_request(sess.reqs[int(rest)], uid)
         t, rows = await _mylist_view(ctx, uid, sess, page)
         await show(t, rows)
+    elif head == "qa" and arg=="req" and sess.film and getattr(sess,"quality_missing",False):
+        q=getattr(sess,"requested_quality",None)
+        if not q:await cb.answer("Search again.",show_alert=True);return
+        fid,title,year=sess.film
+        from group_search import normalize_quality
+        if any(normalize_quality(v.res)==q for v in await load_variants(ctx,fid)):
+            await cb.answer("That quality is now available. Search again.",show_alert=True);return
+        query=title+(f" ({year})" if year else "")+" "+q
+        if len(query)>80:await cb.answer("Title too long for a version request. Contact an admin.",show_alert=True);return
+        req_sess=Session(uid,query,"none",[],qkey=_film_request_key(query),group=sess.group)
+        await _request(ctx,client,cb,req_sess,sess.group);return
     elif head == "qa" and arg=="all" and sess.film:
         sess.requested_quality=None; sess.vpage=0
         sess.variants=await load_variants(ctx,sess.film[0])
@@ -3676,10 +3690,13 @@ async def requests_job(ctx: Ctx, client, every: int = 600) -> None:
             continue
         try:
             for req in await ctx.store.open_requests(200):
-                res = await asyncio.to_thread(ctx.index.search, req["text"])
+                from group_search import quality_query,normalize_quality
+                title,q=quality_query(req["text"])
+                res = await asyncio.to_thread(ctx.index.search, title)
                 if res.kind == "match" and res.hits[0].match == "exact" and not res.corrected \
                         and not res.year_relaxed:
-                    label = res.hits[0].film.label
+                    if q and not any(normalize_quality(v.res)==q for v in await load_variants(ctx,res.hits[0].film.id)):continue
+                    label = res.hits[0].film.label+(f" · {q}" if q else "")
                     for uid in req["users"]:
                         try:
                             await client.send_message(uid, f"<b>{escape(label)}</b> is now available. "
