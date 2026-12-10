@@ -855,6 +855,8 @@ async def run_search(ctx: Ctx, show, owner: int, text: str, group: bool = False)
     ctx.count_search(owner)
     ctx.stats.add("search_group" if group else "search_private")
     if quality:ctx.stats.add("search_quality")
+    from search_experience import query_attributes
+    query_attributes(ctx,text)
     if res.kind == "none":
         # Search retry (Item 10)
         from parse import clean_query_retry
@@ -984,6 +986,7 @@ async def on_text(ctx: Ctx, client, m) -> None:
             if not req or not req.get("open"):
                 await m.reply_text("Request no longer open.");return
             sent,total=await deliver_request_reply(_send,client,req,text)
+            ctx.stats.add("request_reply_sent",sent);ctx.stats.add("request_reply_attempted",total)
             await m.reply_text(f"Reply delivered to {sent}/{total} requester(s). Request remains open.")
             return
     if await _supporter_reply(ctx, client, m):
@@ -1902,10 +1905,12 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
         await show(t, rows)
     elif head == "s" and arg.isdigit() and sess.film and int(arg) < len(sess.variants):
         rec = sess.variants[int(arg)]
+        ctx.stats.add("file_tap_group" if msg.chat.type in GROUPS else "file_tap_private")
         if msg.chat.type in GROUPS:
             # Everyone can browse group results. Deliver to the tapper's DM if possible;
             # otherwise open the bot with the file deep link so /start can resume the flow.
             if await missing_channels(ctx, client, uid):
+                ctx.stats.add("group_delivery_handover")
                 await cb.answer(url=ctx.deep_link(rec.uid))
                 return
             try:
@@ -1914,8 +1919,10 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
                 log.exception("group file delivery failed for user %s", uid)
                 sent_ok = False
             if sent_ok:
+                ctx.stats.add("group_delivery_direct")
                 await cb.answer("Sent to your private messages 📬")
             else:
+                ctx.stats.add("group_delivery_handover")
                 await cb.answer(url=ctx.deep_link(rec.uid))
             return
         if await require_join(ctx, client, uid, reply_to(msg), {"type": "file", "uid": rec.uid}):
@@ -2314,6 +2321,7 @@ async def _admin_cb(ctx: Ctx, client, cb, head: str, arg: str) -> None:
             return
         if action == "done":
             await ctx.store.close_request(qkey)
+            ctx.stats.add("request_fulfilled")
             film_name = req["text"]
             for u in req.get("users", []):
                 await _send(client, u, f"🎬 <b>Good news!</b> Your requested title <b>{escape(film_name)}</b> has been added to the library! You can search and stream/download it now.")
@@ -2355,6 +2363,7 @@ async def _admin_cb(ctx: Ctx, client, cb, head: str, arg: str) -> None:
             # Disable the confirmation button before delivery to reduce accidental repeat sends.
             await show("Sending reply…")
             sent,total=await deliver(_send,client,req,body)
+            ctx.stats.add("request_reply_sent",sent);ctx.stats.add("request_reply_attempted",total)
             await show(f"Reply delivered to {sent}/{total} requester(s). Request remains open.")
             await cb.answer()
         return
@@ -3730,6 +3739,7 @@ async def requests_job(ctx: Ctx, client, every: int = 600) -> None:
                         except Exception:
                             pass                              # blocked the bot, etc.
                     await ctx.store.close_request(req["key"])
+                    ctx.stats.add("request_fulfilled")
         except Exception:
             log.exception("requests job failed")
 
