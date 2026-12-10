@@ -11,5 +11,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: pip install -r requirements.txt
       - run: python -m compileall -q .
-      - run: python -m unittest -v test_catalogue_v6 test_film_repair_v6 test_v61 test_release_filename test_group_search test_release_integration
+      - run: python -m unittest -v test_catalogue_v6 test_film_repair_v6 test_v61 test_release_filename test_group_search test_release_integration test_handler_flows
