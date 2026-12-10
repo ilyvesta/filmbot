@@ -1,0 +1,34 @@
+name: Verified TMDB backdrop enrichment
+on:
+  push:
+    branches: [v6.3]
+    paths: ['.github/workflows/backdrops.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  seed:
+    if: github.ref == 'refs/heads/v6.3'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python tools/backdrop_seed.py movie
+        env:
+          TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backdrop-seed
+          path: |
+            backdrops.json
+            backdrop-summary.json
+      - name: Publish verified artwork paths only
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backdrops.json backdrop-summary.json
+          if ! git diff --cached --quiet; then git commit -m "Bundle verified backdrop paths"; git pull --rebase origin v6.3; git push origin HEAD:v6.3; fi
