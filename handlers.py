@@ -745,6 +745,7 @@ def _apply_requested_quality(ctx,s):
     else:
         s.quality_missing=True
         ctx.stats.add("quality_unavailable")
+        ctx.stats.add("quality_unavailable_"+q)
 
 async def _film_view(ctx: Ctx, s: Session):
     fid, title, year = s.film
@@ -854,7 +855,9 @@ async def run_search(ctx: Ctx, show, owner: int, text: str, group: bool = False)
         return
     ctx.count_search(owner)
     ctx.stats.add("search_group" if group else "search_private")
-    if quality:ctx.stats.add("search_quality")
+    if quality:
+        ctx.stats.add("search_quality")
+        ctx.stats.add("quality_"+quality)
     from search_experience import query_attributes
     query_attributes(ctx,text)
     if res.kind == "none":
