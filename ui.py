@@ -379,6 +379,7 @@ def digest_settings_screen(s: dict) -> tuple[str, Rows]:
 
 def group_settings_screen(s: dict) -> tuple[str, Rows]:
     from group_search import miss_mode
+    from artwork import image_style
     mode=miss_mode(s)
     text = (
         "<b>Group Settings</b>\n\n"
@@ -387,6 +388,9 @@ def group_settings_screen(s: dict) -> tuple[str, Rows]:
         f"Missing titles: <b>{mode.title()}</b>\n"
         f"Group Metadata: <b>{'ON' if s.get('group_metadata_enabled', True) else 'OFF'}</b>\n"
         f"Group Images: <b>{'ON' if s.get('group_images_enabled', True) else 'OFF'}</b>\n"
+        f"Group artwork: <b>{image_style(s,True).title()}</b> · private: <b>{image_style(s).title()}</b>\n"
+        f"Group reactions: <b>{'ON' if s.get('group_reactions',False) else 'OFF'}</b>\n"
+        f"Hide near-duplicates: <b>{'ON' if s.get('hide_near_duplicates',False) else 'OFF'}</b>\n"
         f"Max Query Length: <b>{s.get('group_max_len', 60)} chars</b>\n"
         f"Series Group: <b>{escape(s.get('series_group') or 'Not set')}</b>\n\n"
         "To set series group: <code>/setseriesgroup https://t.me/...</code>"
@@ -398,6 +402,8 @@ def group_settings_screen(s: dict) -> tuple[str, Rows]:
          Btn(f"Max Len: {s.get('group_max_len', 60)}", "gst:len")],
         [Btn(f"Metadata: {'ON' if s.get('group_metadata_enabled', True) else 'OFF'}", "gst:meta"),
          Btn(f"Images: {'ON' if s.get('group_images_enabled', True) else 'OFF'}", "gst:img")],
+        [Btn(f"Group art: {image_style(s,True).title()}", "gst:style"), Btn(f"Private art: {image_style(s).title()}", "gst:privateart")],
+        [Btn(f"Reactions: {'ON' if s.get('group_reactions',False) else 'OFF'}", "gst:react"), Btn(f"Hide duplicates: {'ON' if s.get('hide_near_duplicates',False) else 'OFF'}", "gst:dupes")],
         [Btn("‹ Settings", "st:refresh"), Btn("Close", "dx")]
     ]
     return text, rows
