@@ -892,6 +892,7 @@ async def run_search(ctx: Ctx, show, owner: int, text: str, group: bool = False)
     sess = Session(owner, text, res.kind, hits, res.corrected, res.year, res.year_relaxed, qkey=res.query,
                    group=group)
     sess.requested_quality=quality
+    sess.research_result=True
     if res.kind == "match":
         f = res.hits[0].film
         sess.film, sess.variants = (f.id, f.title, f.year), await load_variants(ctx, f.id)
@@ -1922,6 +1923,8 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
                 log.exception("group file delivery failed for user %s", uid)
                 sent_ok = False
             if sent_ok:
+                from search_experience import mark_conversion
+                mark_conversion(ctx,sess,True)
                 ctx.stats.add("group_delivery_direct")
                 await cb.answer("Sent to your private messages 📬")
             else:
@@ -1932,7 +1935,9 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
             await cb.answer()
             return
         await cb.answer("Sending…")
-        await deliver(ctx, client, msg.chat.id, rec)
+        if await deliver(ctx, client, msg.chat.id, rec):
+            from search_experience import mark_conversion
+            mark_conversion(ctx,sess,False)
         return
     elif head == "rq":
         await _request(ctx, client, cb, sess, msg.chat.type in GROUPS)
@@ -1949,6 +1954,9 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
 async def _film_admin(ctx: Ctx, cb, sess: Session, head: str, arg: str, show) -> None:
     if head == "rm":
         sess.mode = "remove"
+        sess.variants=await load_variants(ctx,sess.film[0])
+        sess.requested_quality=None
+        sess.vpage=0
     elif head == "rd" and arg.isdigit() and int(arg) < len(sess.variants):
         t, rows = ui.confirm_remove_screen(sess.variants[int(arg)], rec_lines(sess.variants[int(arg)]), sess.vpage)
         await show(t, rows)
