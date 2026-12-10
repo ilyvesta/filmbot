@@ -12,4 +12,4 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m compileall -q .
-      - run: python -m unittest -v test_catalogue_v6 test_film_repair_v6 test_v61 test_release_filename
+      - run: python -m unittest -v test_catalogue_v6 test_film_repair_v6 test_v61 test_release_filename test_group_search
