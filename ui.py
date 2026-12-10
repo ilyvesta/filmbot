@@ -264,8 +264,9 @@ def join_screen(missing: list[dict], still: bool = False) -> tuple[str, Rows]:
     return text, rows
 
 
-def caption(title: str, year: int | None, rec, minutes: int, footer: str | None = None) -> str:
-    raw_name = getattr(rec, "name", "") or title
+def caption(title: str, year: int | None, rec, minutes: int, footer: str | None = None, source_caption=None) -> str:
+    from release_filename import preferred_filename
+    raw_name = preferred_filename(getattr(rec, "name", ""), source_caption if source_caption is not None else getattr(rec,"caption","")) or title
     cap = f"<code>{escape(raw_name)}</code>"
     if minutes:
         cap += f"\n\n<i>Deletes in {minutes} min. Forward it to Saved Messages and download it there.</i>"
