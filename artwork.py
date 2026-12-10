@@ -9,7 +9,7 @@ def registry():
     try:
         if not PATH.exists() or PATH.stat().st_size>2_000_000:return {}
         rows=json.loads(PATH.read_text())
-        if not isinstance(rows,dict) or len(rows)>4000:return {}
+        if not isinstance(rows,dict) or len(rows)>5000:return {}
         return {k:v for k,v in rows.items() if isinstance(v,dict) and type(v.get("tmdb")) is int and isinstance(v.get("backdrop"),str) and VALID.fullmatch(v["backdrop"])}
     except (OSError,ValueError,TypeError):return {}
 def image_url(key,meta,style="banner",poster_size="w500"):
