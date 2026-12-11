@@ -773,8 +773,6 @@ async def _film_view(ctx: Ctx, s: Session):
     watch = None if s.group else fid in await ctx.watchlist(s.owner)      # a shared group message has no single owner
     series_grp = st.get("series_group") if s.group else None
     metadata=None
-    if not s.group:
-        ctx.note_view(s.owner,fid)
     if s.group:
         if st.get("group_metadata_enabled",True): metadata=ctx.cards.get(fid,title,year)
     elif st.get("metadata_enabled",True) and not await ctx.compact_cards(s.owner): metadata=ctx.cards.get(fid,title,year)
@@ -1776,17 +1774,12 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
             await cb.answer(); return
         if not ctx.ready:
             await cb.answer(ui.WARMING,show_alert=True); return
-        if arg not in ("recent","pop","new","sur"):
+        if arg=="recent":
+            await cb.answer("Recent activity has been retired. Use search or your watchlist.",show_alert=True);return
+        if arg not in ("pop","new","sur"):
             await cb.answer(); return
         sess=Session(uid,"","list",[],group=False)
         ctx.sessions.put(msg.chat.id,msg.id,sess)
-        if arg=="recent":
-            sess.header="Recently opened · since bot restart"; sess.back="nav:home"
-            for fid in ctx.recent_views.get(uid,[]):
-                f=ctx.index.get(fid)
-                if f: sess.hits.append((f.id,f.label,f.file_count))
-            t,rows=await _results_view(ctx,sess) if sess.hits else ("No recent films in this session.",[[Btn("‹ Home","nav:home")]])
-            await edit_of(msg)(t,rows); await cb.answer(); return
         from_home=True
         head="sur" if arg=="sur" else "dl"
     sess = ctx.sessions.get(msg.chat.id, msg.id)
