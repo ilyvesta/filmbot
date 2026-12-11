@@ -92,3 +92,11 @@ class HandlerFlows(unittest.IsolatedAsyncioTestCase):
         msg.delete.assert_not_awaited()
         msg.reply_text.assert_not_awaited()
         msg.edit_media.assert_not_awaited()
+
+    async def test_home_removes_recent_activity_without_removing_watchlist(self):
+        from ui import home_screen
+        _,rows=home_screen(DEFAULTS,"User",2)
+        actions=[b.data for row in rows for b in row]
+        self.assertNotIn("home:recent",actions)
+        self.assertIn("ml",actions)
+        self.assertIn("home:new",actions)
