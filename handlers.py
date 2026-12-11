@@ -624,6 +624,7 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
         try:
             src = await client.get_messages(rec.ch, rec.mid)
             if not src or getattr(src, "empty", False) or not (getattr(src, "document", None) or getattr(src, "video", None) or getattr(src, "audio", None)):
+                if quiet:ctx.stats.add("group_delivery_source_missing")
                 await _drop(ctx, rec)
                 await client.send_message(chat_id, "That file is gone from the channel. Try another version.")
                 return False
@@ -654,21 +655,29 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
                 break
         except FloodWait as e:
             if attempt == 2:
-                await client.send_message(chat_id, "Telegram is busy right now. Please try again in a moment.")
+                if quiet:ctx.stats.add("group_delivery_flood_wait")
+                if not quiet:await client.send_message(chat_id, "Telegram is busy right now. Please try again in a moment.")
                 return False
             await asyncio.sleep(min(e.value + 1, 10))
         except (ChannelInvalid, ChannelPrivate):
+            if quiet:ctx.stats.add("group_delivery_source_inaccessible")
             if ctx.first_time(f"ch-{rec.ch}"):
                 await notify_admins(ctx, client, f"⚠️ <b>Channel access error:</b> I cannot read file channel <code>{rec.ch}</code>. "
                                                  "Please verify the bot is an Administrator in that channel.")
             await client.send_message(chat_id, "I can't access that file storage channel right now. Please notify the admin.")
             return False
         except RPCError as e:
+            if quiet:
+                error=type(e).__name__
+                if error in ("PeerIdInvalid","UserIsBlocked","BotBlocked","InputUserDeactivated","UserDeactivated","ChatWriteForbidden"):
+                    ctx.stats.add("group_delivery_dm_unavailable")
+                else:ctx.stats.add("group_delivery_rpc_failed")
             log.warning("copy RPCError: %s", e)
             if not quiet:
                 await client.send_message(chat_id, "Couldn't send that file version. Try another version.")
             return False
         except Exception as e:
+            if quiet:ctx.stats.add("group_delivery_other_failed")
             log.exception("unexpected deliver error: %s", e)
             if not quiet:
                 await client.send_message(chat_id, "Something went wrong while sending this file. Please try another version.")
@@ -809,7 +818,7 @@ async def _initial_film_message(ctx,show,s,text,rows):
 async def _render_session(ctx,msg,s,text,rows):
     # The old message stays usable until its replacement has been accepted.
     # Group and private film screens use independent artwork settings.
-    film_screen=bool(s.film and any((b.data or "").startswith(("s:","v:","wl:","rd:")) for row in (rows or []) for b in row))
+    film_screen=bool(s.film and any((b.data or "").startswith(("s:","v:","wl:","rd:","qa:","rmy:","pk:")) for row in (rows or []) for b in row))
     meta=await _poster_meta(ctx,s) if film_screen else None
     fid=s.film[0] if film_screen else None
     if film_screen and s.poster_fid==fid and getattr(msg,"photo",None) and meta:
@@ -1914,6 +1923,7 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
             # Everyone can browse group results. Deliver to the tapper's DM if possible;
             # otherwise open the bot with the file deep link so /start can resume the flow.
             if await missing_channels(ctx, client, uid):
+                ctx.stats.add("group_delivery_join_required")
                 ctx.stats.add("group_delivery_handover")
                 await cb.answer(url=ctx.deep_link(rec.uid))
                 return
@@ -1921,6 +1931,7 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
                 sent_ok = await deliver(ctx, client, uid, rec, quiet=True)
             except Exception:
                 log.exception("group file delivery failed for user %s", uid)
+                ctx.stats.add("group_delivery_other_failed")
                 sent_ok = False
             if sent_ok:
                 from search_experience import mark_conversion
