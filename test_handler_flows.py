@@ -76,3 +76,19 @@ class HandlerFlows(unittest.IsolatedAsyncioTestCase):
         msg.react.assert_not_awaited()
         self.assertEqual(counts["reaction_sent"],3)
         _recent.clear()
+
+    async def test_film_banner_stays_on_version_and_quality_views(self):
+        from handlers import _render_session
+        s=Session(1,"Example","match",[])
+        s.film=("fid","Example",2025);s.poster_fid="fid";s.poster_attempted="fid"
+        msg=N(chat=N(id=-1,type="supergroup"),id=22,photo=N(file_id="cached"),caption="Film",edit_caption=AsyncMock(),edit_media=AsyncMock(),delete=AsyncMock(),reply_text=AsyncMock())
+        msg.edit_caption.return_value=msg
+        ctx=N()
+        with patch("handlers._poster_meta",AsyncMock(return_value={"poster":"/b.jpg"})):
+            for data in ("s:0","v:1","qa:all","qa:req","v:0"):
+                sent=await _render_session(ctx,msg,s,"Film versions",[[Btn("Action",data)]])
+                self.assertEqual(sent.id,22)
+        self.assertEqual(msg.edit_caption.await_count,5)
+        msg.delete.assert_not_awaited()
+        msg.reply_text.assert_not_awaited()
+        msg.edit_media.assert_not_awaited()
