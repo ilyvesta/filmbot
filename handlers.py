@@ -2277,6 +2277,8 @@ async def _admin_cb(ctx: Ctx, client, cb, head: str, arg: str) -> None:
             await ctx.set_setting("group_image_style" if group else "private_image_style",next_style(image_style(s,group)))
         elif arg == "react":
             await ctx.set_setting("group_reactions",not s.get("group_reactions",False))
+        elif arg == "privreact":
+            await ctx.set_setting("private_reactions",not s.get("private_reactions",False))
         elif arg == "dupes":
             await ctx.set_setting("hide_near_duplicates",not s.get("hide_near_duplicates",False))
         elif arg == "len":
