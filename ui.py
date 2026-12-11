@@ -100,7 +100,7 @@ def home_screen(s: dict, name: str, films: int, bot_username: str = "") -> tuple
         text=f"<b>EXIVUM · Films</b>\n\nWelcome, {escape(name or 'there')}.\nSearch by title or discover something new.\n\n<b>{films:,}</b> indexed film identities."
     rows: Rows = [[Btn("🔎 Search", "home:search"), Btn("🔥 Trending", "home:pop")],
                   [Btn("✨ Recently added", "home:new"), Btn("🎲 Surprise me", "home:sur")],
-                  [Btn("🔖 My watchlist", "ml"), Btn("🕘 Recent activity", "home:recent")],
+                  [Btn("🔖 My watchlist", "ml")],
                   [Btn("⚙ Preferences", "home:prefs"), Btn("Discover", "dc")]]
     if s.get("series_bot"):
         rows.append([Btn("📺 Switch to Series",url="https://t.me/"+str(s["series_bot"]).lstrip("@"))])
