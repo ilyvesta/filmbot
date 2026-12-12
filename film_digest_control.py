@@ -16,7 +16,19 @@ def rank(entries,ids):
     return sorted(dict.fromkeys(x for x in ids if x in entries),key=lambda x:(-popularity(entries[x]),str(entries[x].get("title","")).casefold(),x))
 
 async def scores(ctx):
-    return {r["fid"]:r["popularity"] for r in (await snapshot(ctx)).get("movies",[]) if r.get("fid")}
+    from normalize import normalize
+    data=await snapshot(ctx)
+    result={r["fid"]:r["popularity"] for r in data.get("movies",[]) if r.get("fid")}
+    extra=data.get("recent_scores") or {}
+    if extra:
+        live=await ctx.store.get_films_by_ids(list(extra))
+        for fid,r in extra.items():
+            d=live.get(fid)
+            if d and d.get("year")==r["year"] and normalize(d.get("title"))==normalize(r["title"]):result.setdefault(fid,r["popularity"])
+    return result
+
+async def scheduled_home_ids(ctx):
+    return {r["fid"] for r in (await snapshot(ctx)).get("movies",[]) if r.get("fid") and any(e["kind"] in ("digital","physical") for e in r.get("events",[]))}
 
 async def saved(ctx,since,now=None):
     r=await col(ctx).find_one({"_id":"draft"}) or {}
