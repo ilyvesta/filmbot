@@ -1,7 +1,7 @@
 name: Vesta FilmBot v6.5 Digest regression and live schedule
 on:
   push:
-    branches: [v6.5-digest]
+    branches: [main, v6.5-digest]
     paths: ['.github/workflows/v65-digest-tests.yml']
   workflow_dispatch:
     inputs:
@@ -24,21 +24,17 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: v6.5-digest
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install -r requirements.txt
       - run: python -m compileall -q . && python -m unittest discover -v -p 'test_*.py'
   film-schedule:
-    if: github.event_name != 'schedule' || vars.VESTA_FILM_SCHEDULE_ENABLED == 'true'
+    if: github.event_name != 'schedule' || vars.VESTA_FILM_SCHEDULE_ENABLED != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: v6.5-digest
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
