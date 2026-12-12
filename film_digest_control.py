@@ -93,6 +93,9 @@ async def deadline_tick(ctx,client,now=None):
     d=await deadline_draft(ctx,now)
     if not d:return {"status":"nothing_due"}
     ok,_=await digest_publish(ctx,client,d,now=now)
+    if not ok:
+        claim=await col(ctx).find_one({"_id":"publish:"+local_now(now).date().isoformat()}) or {}
+        if claim.get("status") in ("pending","sent"):return {"status":"already_claimed"}
     return {"status":"sent" if ok else "not_sent"}
 
 def schedule_text(data,view,now=None):
