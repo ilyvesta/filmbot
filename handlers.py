@@ -625,10 +625,21 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
             src = await client.get_messages(rec.ch, rec.mid)
             if not src or getattr(src, "empty", False) or not (getattr(src, "document", None) or getattr(src, "video", None) or getattr(src, "audio", None)):
                 if quiet:ctx.stats.add("group_delivery_source_missing")
-                # A missing Telegram source is not permission to delete recovery metadata.
+                # Retain the index and try only a previously captured reusable ID.
                 log.warning("Source message missing; retained file index uid=%s", rec.uid)
+                if rec.tg_file_id:
+                    sent=await client.send_cached_media(chat_id,rec.tg_file_id,caption=cap,parse_mode=HTML,
+                        protect_content=bool(s.get("protect",False)),reply_markup=kb(file_action_rows(rec.uid)))
+                    if sent:break
                 await client.send_message(chat_id, "This file is currently unavailable from its storage channel. Its record has been retained for recovery. Try another version.")
                 return False
+            from media_reference import remember
+            source_media=getattr(src,"document",None) or getattr(src,"video",None) or getattr(src,"audio",None)
+            if getattr(source_media,"file_unique_id",None)!=rec.uid:
+                log.warning("Source media identity changed; retained original record uid=%s",rec.uid)
+                if not quiet:await client.send_message(chat_id,"The storage reference no longer matches this file. Its record has been retained.")
+                return False
+            await remember(ctx.store,rec,src)
             if getattr(src,"caption",None):
                 cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer, source_caption=src.caption)
                 if len(cap)>1024: cap=cap[:1020]+"…"
@@ -690,7 +701,7 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
     ctx.queue_hit(rec.film)
     ctx.index.record_open(rec.film)
     ctx.stats.add("f")
-    if minutes and getattr(sent, "id", None):
+    if minutes and chat_id not in ctx.cfg.file_channels and getattr(sent, "id", None):
         await ctx.store.schedule_delete(chat_id, sent.id, time.time() + minutes * 60)
     return True
 
@@ -714,6 +725,7 @@ async def sweeper(ctx: Ctx, client, tick: int = 15) -> None:
         n += 1
         try:
             for chat, msg in ctx.due():
+                if chat in ctx.cfg.file_channels:continue
                 try:
                     await client.delete_messages(chat, msg)
                 except Exception:
@@ -721,6 +733,7 @@ async def sweeper(ctx: Ctx, client, tick: int = 15) -> None:
             if n % 2 == 0:
                 due = await ctx.store.due_deletes(time.time())
                 for _, chat, msg in due:
+                    if chat in ctx.cfg.file_channels:continue
                     try:
                         await client.delete_messages(chat, msg)
                     except Exception:
@@ -2530,8 +2543,9 @@ async def _index_messages_locked(ctx: Ctx, msgs) -> IndexSummary:
         else:
             title, year = p.title, p.year
         films[fid] = (title, year)
+        from media_reference import media_id
         recs.append(FileRec(media.file_unique_id, fid, m.chat.id, m.id, size, p.resolution,
-                            p.source, p.languages, (fname or "")[:255], p.codec, p.group, p.tags, p.ext, caption_evidence(m.caption)))
+                            p.source, p.languages, (fname or "")[:255], p.codec, p.group, p.tags, p.ext, caption_evidence(m.caption), tg_file_id=media_id(m,media.file_unique_id)))
     new, known, look = await ctx.store.add_files(recs, films)
     for fid in ({r.film for r in new} | ({r.film for r in recs} if known else set())):
         ctx.variant_cache.invalidate(fid)
