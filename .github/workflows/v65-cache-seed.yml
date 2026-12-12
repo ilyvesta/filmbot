@@ -1,8 +1,5 @@
 name: Vesta FilmBot v6.5 initial schedule cache
 on:
-  push:
-    branches: [v6.5-digest]
-    paths: ['.github/workflows/v65-cache-seed.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,9 +20,14 @@ jobs:
       - name: Seed and verify FilmBot schedule cache only
         env:
           TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
-          FILM_MONGO_URI: ${{ secrets.FILM_MAINTENANCE_MONGO_URI || secrets.FILM_MONGO_URI }}
+          FILM_MONGO_URI: ${{ secrets.FILM_DIGEST_MONGO_URI }}
           FILM_DB: ${{ secrets.FILM_DB }}
-        run: python tools/film_schedule_worker.py --apply
+        run: |
+          if [ -z "$FILM_MONGO_URI" ]; then
+            echo "::error::Configure the dedicated FILM_DIGEST_MONGO_URI GitHub secret with write access to moviebot.film_digest_control."
+            exit 1
+          fi
+          python tools/film_schedule_worker.py --apply
       - uses: actions/upload-artifact@v4
         with:
           name: film-cache-seed-summary
