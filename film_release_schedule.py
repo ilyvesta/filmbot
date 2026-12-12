@@ -7,6 +7,7 @@ LAGOS=timezone(timedelta(hours=1))
 REGIONS=("US","GB","NG","IN","KR")
 KINDS={2:"limited_theatrical",3:"theatrical",4:"digital",5:"physical"}
 MAX_MOVIES=180
+MAX_RECENT_SCORES=80
 
 def local_now(now=None):
     now=now or datetime.now(LAGOS)
@@ -103,4 +104,53 @@ async def reconcile(store,data):
         if not doc or not cards.get(fid,doc["title"],doc["year"]):continue
         row["fid"]=fid
         row["available"]=any((f.ext or "").casefold() in VIDEO_EXTS for f in await store.film_files(fid))
+    return data
+
+async def score_recent(store,data,api):
+    """Bounded external scoring for newly indexed films outside the release pool.
+    Only exact live metadata or a unique provider title/year match is accepted.
+    The score is not evidence of a new scheduled release.
+    """
+    from movie_cards import MovieCards
+    from normalize import normalize
+    from collections import Counter
+    cards=MovieCards()
+    reverse=Counter(r["tmdb"] for r in cards.rows.values())
+    now=local_now().timestamp()
+    rows=await store.digest_window_films(now-3*86400,now,limit=500)
+    known={r["fid"] for r in data["movies"] if r.get("fid")}
+    extra={};counts=Counter()
+    for row in rows:
+        fid=row["fid"]
+        if fid in known:continue
+        if len(extra)+counts["unresolved"]>=MAX_RECENT_SCORES:break
+        year=row.get("year");title=row["title"]
+        if type(year) is not int:counts["unresolved"]+=1;continue
+        meta=cards.get(fid,title,year)
+        if meta and reverse[meta["tmdb"]]==1:
+            d=await api.get(f"movie/{meta['tmdb']}")
+            if d.get("id")==meta["tmdb"] and not d.get("adult"):
+                extra[fid]={"title":title,"year":year,"tmdb":meta["tmdb"],"popularity":popularity(d)}
+                continue
+        matches={}
+        for page in range(1,4):
+            d=await api.get("search/movie",{"query":title,"year":year,"include_adult":"false","page":page})
+            pages=int(d.get("total_pages") or 1)
+            if pages>3:matches={};break
+            for r in d.get("results",[]):
+                day=day_value(r.get("release_date"))
+                if day and day.year==year and not r.get("adult") and normalize(title) in {normalize(r.get("title")),normalize(r.get("original_title"))} and type(r.get("id")) is int:
+                    matches[r["id"]]=r
+            if page>=pages:break
+        if len(matches)==1:
+            tid,r=next(iter(matches.items()))
+            # A known metadata binding to another identity is a conflict.
+            if any(v["tmdb"]==tid and k!=fid for k,v in cards.rows.items()):
+                counts["unresolved"]+=1;continue
+            extra[fid]={"title":title,"year":year,"tmdb":tid,"popularity":popularity(r)}
+        else:counts["unresolved"]+=1
+    # Do not score duplicate local bindings to the same provider identity.
+    counts_by_id=Counter(r["tmdb"] for r in extra.values())
+    data["recent_scores"]={fid:r for fid,r in extra.items() if counts_by_id[r["tmdb"]]==1}
+    data["score_summary"]={"verified":len(data["recent_scores"]),"unresolved":counts["unresolved"],"duplicate_hold":len(extra)-len(data["recent_scores"])}
     return data
