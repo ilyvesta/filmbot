@@ -1,0 +1,42 @@
+name: Expand verified metadata to 5000
+on:
+  push:
+    branches: [metadata-v64]
+    paths: ['.github/workflows/metadata-5000.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: metadata-5000-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  seed:
+    if: github.ref == 'refs/heads/metadata-v64'
+    runs-on: ubuntu-latest
+    timeout-minutes: 210
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python tools/expand_metadata.py
+        env:
+          FILM_MONGO_URI: ${{ secrets.FILM_MONGO_URI }}
+          FILM_DB: ${{ vars.FILM_DB }}
+          TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: metadata-5000
+          path: |
+            movie-metadata.json
+            film-metadata-expansion.json
+            backdrops.json
+      - run: python -m compileall -q . && python -m unittest discover -v -p 'test_*.py'
+      - name: Publish validated bundle to development branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add movie-metadata.json film-metadata-expansion.json backdrops.json
+          if ! git diff --cached --quiet; then git commit -m "Preserve 2000 verified titles and bundle 3000 additions with artwork"; git pull --rebase origin metadata-v64; git push origin HEAD:metadata-v64; fi

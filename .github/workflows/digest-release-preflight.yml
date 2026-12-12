@@ -1,0 +1,36 @@
+name: FilmBot v6.5 release preflight
+on:
+  push:
+    branches: [v6.5-digest]
+    paths: ['.github/workflows/digest-release-preflight.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m compileall -q . && python -m unittest discover -v -p 'test_*.py'
+  activation-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Verify persisted cache and deployment configuration without sends
+        env:
+          FILM_MONGO_URI: ${{ secrets.FILM_MONGO_URI }}
+          FILM_DB: ${{ secrets.FILM_DB }}
+          FILM_DIGEST_BOT_TOKEN: ${{ secrets.FILM_DIGEST_BOT_TOKEN }}
+          SCHEDULE_ENABLED: ${{ vars.VESTA_FILM_SCHEDULE_ENABLED }}
+          FALLBACK_ENABLED: ${{ vars.VESTA_FILM_DIGEST_FALLBACK_ENABLED }}
+        run: python tools/digest_release_preflight.py

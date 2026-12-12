@@ -1,0 +1,61 @@
+name: Vesta FilmBot v6.5 Digest regression and live schedule
+on:
+  push:
+    branches: [main, v6.5-digest]
+    paths: ['.github/workflows/v65-digest-tests.yml']
+  workflow_dispatch:
+    inputs:
+      apply_cache:
+        description: 'Write only the bounded FilmBot schedule cache'
+        type: boolean
+        default: false
+  schedule:
+    - cron: '51 6 * * *'
+    - cron: '21 11 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: vesta-film-schedule
+  cancel-in-progress: false
+jobs:
+  regression:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m compileall -q . && python -m unittest discover -v -p 'test_*.py'
+  film-schedule:
+    if: github.event_name != 'schedule' || vars.VESTA_FILM_SCHEDULE_ENABLED != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Read-only film release and availability preview
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.apply_cache)
+        env:
+          TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
+          FILM_MONGO_URI: ${{ secrets.FILM_MONGO_URI }}
+          FILM_DB: ${{ secrets.FILM_DB }}
+        run: python tools/film_schedule_worker.py
+      - name: Refresh only the FilmBot cache
+        if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.apply_cache)
+        env:
+          TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
+          FILM_MONGO_URI: ${{ secrets.FILM_DIGEST_MONGO_URI }}
+          FILM_DB: ${{ secrets.FILM_DB }}
+        run: python tools/film_schedule_worker.py --apply
+      - uses: actions/upload-artifact@v4
+        with:
+          name: film-schedule-preview
+          path: film-schedule-preview/summary.json
+          retention-days: 3
+          if-no-files-found: error

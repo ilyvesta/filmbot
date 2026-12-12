@@ -624,9 +624,22 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
         try:
             src = await client.get_messages(rec.ch, rec.mid)
             if not src or getattr(src, "empty", False) or not (getattr(src, "document", None) or getattr(src, "video", None) or getattr(src, "audio", None)):
-                await _drop(ctx, rec)
-                await client.send_message(chat_id, "That file is gone from the channel. Try another version.")
+                if quiet:ctx.stats.add("group_delivery_source_missing")
+                # Retain the index and try only a previously captured reusable ID.
+                log.warning("Source message missing; retained file index uid=%s", rec.uid)
+                if rec.tg_file_id:
+                    sent=await client.send_cached_media(chat_id,rec.tg_file_id,caption=cap,parse_mode=HTML,
+                        protect_content=bool(s.get("protect",False)),reply_markup=kb(file_action_rows(rec.uid)))
+                    if sent:break
+                await client.send_message(chat_id, "This file is currently unavailable from its storage channel. Its record has been retained for recovery. Try another version.")
                 return False
+            from media_reference import remember
+            source_media=getattr(src,"document",None) or getattr(src,"video",None) or getattr(src,"audio",None)
+            if getattr(source_media,"file_unique_id",None)!=rec.uid:
+                log.warning("Source media identity changed; retained original record uid=%s",rec.uid)
+                if not quiet:await client.send_message(chat_id,"The storage reference no longer matches this file. Its record has been retained.")
+                return False
+            await remember(ctx.store,rec,src)
             if getattr(src,"caption",None):
                 cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer, source_caption=src.caption)
                 if len(cap)>1024: cap=cap[:1020]+"…"
@@ -654,21 +667,29 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
                 break
         except FloodWait as e:
             if attempt == 2:
-                await client.send_message(chat_id, "Telegram is busy right now. Please try again in a moment.")
+                if quiet:ctx.stats.add("group_delivery_flood_wait")
+                if not quiet:await client.send_message(chat_id, "Telegram is busy right now. Please try again in a moment.")
                 return False
             await asyncio.sleep(min(e.value + 1, 10))
         except (ChannelInvalid, ChannelPrivate):
+            if quiet:ctx.stats.add("group_delivery_source_inaccessible")
             if ctx.first_time(f"ch-{rec.ch}"):
                 await notify_admins(ctx, client, f"⚠️ <b>Channel access error:</b> I cannot read file channel <code>{rec.ch}</code>. "
                                                  "Please verify the bot is an Administrator in that channel.")
             await client.send_message(chat_id, "I can't access that file storage channel right now. Please notify the admin.")
             return False
         except RPCError as e:
+            if quiet:
+                error=type(e).__name__
+                if error in ("PeerIdInvalid","UserIsBlocked","BotBlocked","InputUserDeactivated","UserDeactivated","ChatWriteForbidden"):
+                    ctx.stats.add("group_delivery_dm_unavailable")
+                else:ctx.stats.add("group_delivery_rpc_failed")
             log.warning("copy RPCError: %s", e)
             if not quiet:
                 await client.send_message(chat_id, "Couldn't send that file version. Try another version.")
             return False
         except Exception as e:
+            if quiet:ctx.stats.add("group_delivery_other_failed")
             log.exception("unexpected deliver error: %s", e)
             if not quiet:
                 await client.send_message(chat_id, "Something went wrong while sending this file. Please try another version.")
@@ -680,7 +701,7 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
     ctx.queue_hit(rec.film)
     ctx.index.record_open(rec.film)
     ctx.stats.add("f")
-    if minutes and getattr(sent, "id", None):
+    if minutes and chat_id not in ctx.cfg.file_channels and getattr(sent, "id", None):
         await ctx.store.schedule_delete(chat_id, sent.id, time.time() + minutes * 60)
     return True
 
@@ -704,6 +725,7 @@ async def sweeper(ctx: Ctx, client, tick: int = 15) -> None:
         n += 1
         try:
             for chat, msg in ctx.due():
+                if chat in ctx.cfg.file_channels:continue
                 try:
                     await client.delete_messages(chat, msg)
                 except Exception:
@@ -711,6 +733,7 @@ async def sweeper(ctx: Ctx, client, tick: int = 15) -> None:
             if n % 2 == 0:
                 due = await ctx.store.due_deletes(time.time())
                 for _, chat, msg in due:
+                    if chat in ctx.cfg.file_channels:continue
                     try:
                         await client.delete_messages(chat, msg)
                     except Exception:
@@ -764,8 +787,6 @@ async def _film_view(ctx: Ctx, s: Session):
     watch = None if s.group else fid in await ctx.watchlist(s.owner)      # a shared group message has no single owner
     series_grp = st.get("series_group") if s.group else None
     metadata=None
-    if not s.group:
-        ctx.note_view(s.owner,fid)
     if s.group:
         if st.get("group_metadata_enabled",True): metadata=ctx.cards.get(fid,title,year)
     elif st.get("metadata_enabled",True) and not await ctx.compact_cards(s.owner): metadata=ctx.cards.get(fid,title,year)
@@ -809,7 +830,7 @@ async def _initial_film_message(ctx,show,s,text,rows):
 async def _render_session(ctx,msg,s,text,rows):
     # The old message stays usable until its replacement has been accepted.
     # Group and private film screens use independent artwork settings.
-    film_screen=bool(s.film and any((b.data or "").startswith(("s:","v:","wl:","rd:")) for row in (rows or []) for b in row))
+    film_screen=bool(s.film and any((b.data or "").startswith(("s:","v:","wl:","rd:","qa:","rmy:","pk:")) for row in (rows or []) for b in row))
     meta=await _poster_meta(ctx,s) if film_screen else None
     fid=s.film[0] if film_screen else None
     if film_screen and s.poster_fid==fid and getattr(msg,"photo",None) and meta:
@@ -952,7 +973,7 @@ async def _configure_digest_channel(ctx: Ctx, client, m, raw_target) -> bool:
     await ctx.set_setting("digest_enabled", True)
     s = await ctx.settings()
     if s.get("digest_last_cutoff") is None:
-        await ctx.set_setting("digest_last_cutoff", latest_due_cutoff(lagos_now(), 10, 0))
+        await ctx.set_setting("digest_last_cutoff", latest_due_cutoff(lagos_now(), 13, 0))
     return True
 
 
@@ -1767,17 +1788,12 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
             await cb.answer(); return
         if not ctx.ready:
             await cb.answer(ui.WARMING,show_alert=True); return
-        if arg not in ("recent","pop","new","sur"):
+        if arg=="recent":
+            await cb.answer("Recent activity has been retired. Use search or your watchlist.",show_alert=True);return
+        if arg not in ("pop","new","sur"):
             await cb.answer(); return
         sess=Session(uid,"","list",[],group=False)
         ctx.sessions.put(msg.chat.id,msg.id,sess)
-        if arg=="recent":
-            sess.header="Recently opened · since bot restart"; sess.back="nav:home"
-            for fid in ctx.recent_views.get(uid,[]):
-                f=ctx.index.get(fid)
-                if f: sess.hits.append((f.id,f.label,f.file_count))
-            t,rows=await _results_view(ctx,sess) if sess.hits else ("No recent films in this session.",[[Btn("‹ Home","nav:home")]])
-            await edit_of(msg)(t,rows); await cb.answer(); return
         from_home=True
         head="sur" if arg=="sur" else "dl"
     sess = ctx.sessions.get(msg.chat.id, msg.id)
@@ -1914,6 +1930,7 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
             # Everyone can browse group results. Deliver to the tapper's DM if possible;
             # otherwise open the bot with the file deep link so /start can resume the flow.
             if await missing_channels(ctx, client, uid):
+                ctx.stats.add("group_delivery_join_required")
                 ctx.stats.add("group_delivery_handover")
                 await cb.answer(url=ctx.deep_link(rec.uid))
                 return
@@ -1921,6 +1938,7 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
                 sent_ok = await deliver(ctx, client, uid, rec, quiet=True)
             except Exception:
                 log.exception("group file delivery failed for user %s", uid)
+                ctx.stats.add("group_delivery_other_failed")
                 sent_ok = False
             if sent_ok:
                 from search_experience import mark_conversion
@@ -2143,6 +2161,10 @@ async def _digest_cb(ctx: Ctx, client, cb, show, arg: str) -> None:
     uid = cb.from_user.id
     parts = arg.split(":")
     act = parts[0]
+    if act in ("deadline","missing","upcoming","cinema","briefing"):
+        from film_digest_control import control
+        await control(ctx,client,cb,show,act)
+        return
     if act in _DIGEST_PANEL_ACTS:
         await digest_panel_cb(ctx, client, cb, show, parts)
         return
@@ -2277,6 +2299,8 @@ async def _admin_cb(ctx: Ctx, client, cb, head: str, arg: str) -> None:
             await ctx.set_setting("group_image_style" if group else "private_image_style",next_style(image_style(s,group)))
         elif arg == "react":
             await ctx.set_setting("group_reactions",not s.get("group_reactions",False))
+        elif arg == "privreact":
+            await ctx.set_setting("private_reactions",not s.get("private_reactions",False))
         elif arg == "dupes":
             await ctx.set_setting("hide_near_duplicates",not s.get("hide_near_duplicates",False))
         elif arg == "len":
@@ -2519,8 +2543,9 @@ async def _index_messages_locked(ctx: Ctx, msgs) -> IndexSummary:
         else:
             title, year = p.title, p.year
         films[fid] = (title, year)
+        from media_reference import media_id
         recs.append(FileRec(media.file_unique_id, fid, m.chat.id, m.id, size, p.resolution,
-                            p.source, p.languages, (fname or "")[:255], p.codec, p.group, p.tags, p.ext, caption_evidence(m.caption)))
+                            p.source, p.languages, (fname or "")[:255], p.codec, p.group, p.tags, p.ext, caption_evidence(m.caption), tg_file_id=media_id(m,media.file_unique_id)))
     new, known, look = await ctx.store.add_files(recs, films)
     for fid in ({r.film for r in new} | ({r.film for r in recs} if known else set())):
         ctx.variant_cache.invalidate(fid)
@@ -3860,46 +3885,9 @@ def format_digest_messages(films: list[dict], bot_username: str, day_label: str)
 
 
 async def maybe_send_daily_digest(ctx: Ctx, client, now: datetime | None = None, force: bool = False) -> dict:
-    s = await ctx.settings()
-    if not force and not s.get("digest_auto"):
-        return {"published": 0, "reason": "manual_mode"}     # digests are approved and sent manually from the control panel
-    if not s.get("digest_channel") or (not force and not s.get("digest_enabled")):
-        return {"published": 0, "reason": "disabled_or_unconfigured"}
-    min_year = digest_min_year(s)
-    if min_year is None:
-        return {"published": 0, "reason": "year_rule_paused"}
-    cur_now = now or lagos_now()
-    due_cutoff = latest_due_cutoff(cur_now, 10, 0)
-    last_cutoff = s.get("digest_last_cutoff")
-    if last_cutoff is None:
-        if not force:
-            await ctx.set_setting("digest_last_cutoff", due_cutoff)
-            return {"published": 0, "reason": "initialized"}
-        last_cutoff = 0.0
-    if not force and due_cutoff <= float(last_cutoff):
-        return {"published": 0, "reason": "not_due"}
-    candidates = await ctx.store.digest_candidates(float(last_cutoff), due_cutoff, min_year=min_year)
-    if not candidates:
-        await ctx.set_setting("digest_last_cutoff", due_cutoff)
-        return {"published": 0, "reason": "no_candidates"}
-    req_rows, miss_rows = await ctx.store.demand_records()
-    ranked = rank_digest_films(candidates, req_rows, miss_rows, limit=digest_cap(s))
-    bot_user = await _digest_bot_username(ctx, client)
-    text = format_digest_post(ranked, bot_user, digest_footer(s), group_link=digest_group_link(s))
-    ch = s["digest_channel"]
-    while True:
-        try:
-            msg = await client.send_message(ch, text, parse_mode=HTML, disable_web_page_preview=True)
-            break
-        except FloodWait as e:
-            await asyncio.sleep(e.value + 1)
-    mid = int(getattr(msg, "id", 0) or getattr(msg, "message_id", 0))
-    await ctx.set_setting("digest_post", {
-        "channel": ch, "message_id": mid, "since": float(last_cutoff), "until": due_cutoff,
-        "fids": [f["fid"] for f in ranked], "sent_at": time.time(),
-    })
-    await ctx.set_setting("digest_last_cutoff", due_cutoff)
-    return {"published": len(ranked), "messages": 1, "films": ranked, "cutoff": due_cutoff}
+    from film_digest_control import deadline_tick
+    if force:return {"published":0,"reason":"use_digest_preview"}
+    return await deadline_tick(ctx,client,now)
 
 
 # ---------------------------------------------------------------- digest control panel (manual, with preview)
@@ -3967,10 +3955,14 @@ async def _digest_bot_username(ctx: Ctx, client) -> str:
 
 async def build_digest_draft(ctx: Ctx, since: float, until: float, mode: str = "new",
                              base_fids: list[str] | None = None) -> dict:
+    from film_digest_control import scores,saved,choose,scheduled_home_ids
+    from parse import VIDEO_EXTS
     s = await ctx.settings()
     cap = digest_cap(s)
     min_year = digest_min_year(s)
-    base = [str(x) for x in (base_fids or ())]
+    included,excluded=await saved(ctx,since) if mode=="new" else ([],[])
+    base = list(dict.fromkeys([str(x) for x in (base_fids or ())]+included))
+    popularity=await scores(ctx)
 
     window_films = await ctx.store.digest_window_films(float(since), float(until), limit=500)
     by_fid: dict[str, dict] = {f["fid"]: dict(f) for f in window_films}
@@ -3980,9 +3972,9 @@ async def build_digest_draft(ctx: Ctx, since: float, until: float, mode: str = "
             for fid, f in (await ctx.store.get_films_by_ids(missing_base)).items():
                 by_fid[fid] = dict(f)
 
-    req_rows, miss_rows = await ctx.store.demand_records()
-    for f in by_fid.values():
-        f["demand"] = _interested_user_count(f, req_rows, miss_rows)
+    for fid,f in by_fid.items():
+        f["popularity"]=popularity.get(fid,0)
+        f["demand"]=0
 
     eligible: set[str] = set()
     if min_year is not None:
@@ -3990,17 +3982,14 @@ async def build_digest_draft(ctx: Ctx, since: float, until: float, mode: str = "
             if f.get("year") is not None and int(f["year"]) >= min_year:
                 eligible.add(f["fid"])
 
+    scheduled=await scheduled_home_ids(ctx)
+    eligible.update(f["fid"] for f in window_films if f["fid"] in scheduled)
     selected_pool = eligible | {fid for fid in base if fid in by_fid}
-    entries: dict[str, dict] = {fid: by_fid[fid] for fid in selected_pool}
-    ranked_ids = sorted(
-        entries,
-        key=lambda x: (-int(entries[x].get("demand") or 0), -float(entries[x].get("ts") or 0), x),
-    )
-    if mode == "edit":
-        base_set = set(base)
-        order = [x for x in ranked_ids if x not in base_set] + [x for x in base if x in entries]
-    else:
-        order = ranked_ids
+    entries={}
+    for fid in selected_pool:
+        if any((r.ext or "").casefold() in VIDEO_EXTS for r in await ctx.store.film_files(fid)):
+            entries[fid]=by_fid[fid]
+    order=choose(entries,cap,included,excluded)
 
     others: list[dict] = []
     other_candidates = [f for f in window_films if f["fid"] not in entries]
@@ -4015,7 +4004,8 @@ async def build_digest_draft(ctx: Ctx, since: float, until: float, mode: str = "
         "cap": cap,
         "min_year": min_year,
         "order": order[:cap],
-        "dropped": order[cap:],
+        "dropped": [fid for fid in entries if fid not in order],
+        "included":included,"excluded":excluded,
         "entries": entries,
         "others": others,
         "sel": 0,
@@ -4095,7 +4085,7 @@ def digest_preview_screen(draft: dict, s: dict) -> tuple[str, list]:
     for i in range(0, len(nums), 5):
         rows.append(nums[i:i + 5])
     if order:
-        rows.append([Btn("⏫ Top", "dg:top"), Btn("🔼 Up", "dg:up"), Btn("🔽 Down", "dg:down"), Btn("❌ Drop", "dg:drop")])
+        rows.append([Btn("❌ Drop", "dg:drop")])
     bench_n = len(draft.get("dropped") or ()) + len(draft.get("others") or ())
     rows.append([Btn(f"➕ Add / swap in ({bench_n})", "dg:bench:0"), Btn("♻️ Refresh", "dg:refresh")])
     rows.append([Btn("✅ Update the post" if edit else "✅ Send to channel", "dg:send")])
@@ -4148,9 +4138,14 @@ def digest_bench_screen(draft: dict, page: int) -> tuple[str, list]:
     return "\n".join(lines), rows
 
 
-async def digest_publish(ctx: Ctx, client, draft: dict) -> tuple[bool, str]:
+async def digest_publish(ctx: Ctx, client, draft: dict, now=None) -> tuple[bool, str]:
+    from film_digest_control import publish,rank
+    draft=dict(draft,order=rank(draft["entries"],draft["order"]))
+    return await publish(ctx,client,draft,_digest_send,now)
+
+async def _digest_send(ctx: Ctx, client, draft: dict) -> tuple[bool, str]:
     """Send new digest or edit last post. Moves digest_last_cutoff to draft['until'] either way."""
-    s = await ctx.settings()
+    s = await ctx.store.settings()
     ch = s.get("digest_channel")
     if not ch:
         return False, "Set an update channel first."
@@ -4197,8 +4192,8 @@ async def digest_publish(ctx: Ctx, client, draft: dict) -> tuple[bool, str]:
             }
     except Exception as e:
         return False, f"Telegram refused it: {str(e)[:160]}"
-    await ctx.set_setting("digest_post", new_post)
-    await ctx.set_setting("digest_last_cutoff", draft["until"])
+    await ctx.store.db.settings.update_one({"_id":"main"},{"$set":{"digest_post":new_post,"digest_last_cutoff":draft["until"]}},upsert=True)
+    ctx._settings=None
     return True, f"{len(order)} film{'s' if len(order) != 1 else ''}"
 
 
@@ -4274,7 +4269,7 @@ async def digest_panel_cb(ctx: Ctx, client, cb, show, parts: list[str]) -> None:
             since, base = float(post.get("since") or 0), list(post.get("fids") or ())
         else:
             last = s.get("digest_last_cutoff")
-            since, base = (float(last) if last is not None else latest_due_cutoff(lagos_now(), 10, 0)), None
+            since, base = (float(last) if last is not None else latest_due_cutoff(lagos_now(), 13, 0)), None
         await cb.answer("Building the preview…")
         d = await build_digest_draft(ctx, since, now, mode, base)
         d["posted"] = list(base or ())
@@ -4386,18 +4381,15 @@ async def digest_panel_cb(ctx: Ctx, client, cb, show, parts: list[str]) -> None:
         if not order or i >= len(order):
             await cb.answer()
             return
-        if act == "top" and i > 0:
-            order.insert(0, order.pop(i))
-            d["sel"] = 0
-        elif act == "up" and i > 0:
-            order[i - 1], order[i] = order[i], order[i - 1]
-            d["sel"] = i - 1
-        elif act == "down" and i < len(order) - 1:
-            order[i + 1], order[i] = order[i], order[i + 1]
-            d["sel"] = i + 1
-        elif act == "drop":
-            d.setdefault("dropped", []).insert(0, order.pop(i))
-            d["sel"] = max(0, min(i, len(order) - 1))
+        if act!="drop":
+            await cb.answer("Order follows TMDB popularity.");return
+        fid=order.pop(i)
+        d.setdefault("dropped",[]).insert(0,fid)
+        d["sel"]=max(0,min(i,len(order)-1))
+        d["included"]=[x for x in d.get("included",[]) if x!=fid]
+        d["excluded"]=list(dict.fromkeys(d.get("excluded",[])+[fid]))
+        from film_digest_control import remember
+        await remember(ctx,d)
         await render_preview()
         return
     if act == "bench":
@@ -4417,18 +4409,27 @@ async def digest_panel_cb(ctx: Ctx, client, cb, show, parts: list[str]) -> None:
             if e is None:
                 await cb.answer("That film is no longer available in this window.", show_alert=True)
                 return
+            from parse import VIDEO_EXTS
+            if not any((r.ext or "").casefold() in VIDEO_EXTS for r in await ctx.store.film_files(fid)):
+                await cb.answer("No indexed video.",show_alert=True);return
             d["entries"][fid] = e
         if fid in d.get("dropped", []):
             d["dropped"].remove(fid)
         d["others"] = [o for o in d.get("others", []) if o["fid"] != fid]
         if len(order) >= d["cap"] and order:
             i = min(d.get("sel", 0), len(order) - 1)
-            d.setdefault("dropped", []).insert(0, order[i])
+            removed=order[i]
+            d.setdefault("dropped", []).insert(0, removed)
             order[i] = fid
-            d["sel"] = i
+            d["excluded"]=list(dict.fromkeys(d.get("excluded",[])+[removed]))
+            d["included"]=[x for x in d.get("included",[]) if x!=removed]
         else:
             order.insert(0, fid)
-            d["sel"] = 0
+        d["included"]=list(dict.fromkeys(d.get("included",[])+[fid]))
+        d["excluded"]=[x for x in d.get("excluded",[]) if x!=fid]
+        from film_digest_control import remember,rank
+        d["order"]=rank(d["entries"],order);d["sel"]=d["order"].index(fid)
+        await remember(ctx,d)
         await render_preview("Added.")
         return
     if act == "send":
@@ -4455,7 +4456,6 @@ async def stats_job(ctx: Ctx, client, tick: int = 60) -> None:
         try:
             await ctx.flush_stats()
             await maybe_send_summary(ctx, client)
-            await maybe_send_daily_digest(ctx, client)
         except Exception:
             log.exception("stats job failed")
 

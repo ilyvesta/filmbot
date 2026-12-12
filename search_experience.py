@@ -14,9 +14,11 @@ async def result(ctx,show,sent,group,found,started=None,artwork=None):
         stats.add("result_latency_count")
     if artwork is not None:
         stats.add("image_sent" if getattr(sent,"photo",None) else "image_fallback")
-    if not group:return
     settings=await ctx.settings()
-    if not settings.get("group_reactions",False):return
+    # Private reactions acknowledge successful results only; group misses may
+    # receive the existing eyes reaction. Ignore suppressed conversational text.
+    if not group and not found:return
+    if not settings.get("group_reactions" if group else "private_reactions",False):return
     msg=getattr(show,"source_message",None) or getattr(show,"movie_message",None)
     react=getattr(msg,"react",None)
     if not react:return

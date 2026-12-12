@@ -1,0 +1,40 @@
+name: Vesta FilmBot v6.5 live Digest integration gate
+on:
+  push:
+    branches: [v6.5-digest]
+    paths: ['.github/workflows/v65-integration-gate.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m compileall -q . && python -m unittest discover -v -p 'test_*.py'
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Build actual Digest from live catalogue and fresh schedule without writes
+        env:
+          TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
+          FILM_MONGO_URI: ${{ secrets.FILM_MONGO_URI }}
+          FILM_DB: ${{ secrets.FILM_DB }}
+        run: python tools/film_schedule_worker.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-integration-summary
+          path: film-schedule-preview/summary.json
+          retention-days: 3
+          if-no-files-found: error

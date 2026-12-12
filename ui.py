@@ -100,7 +100,7 @@ def home_screen(s: dict, name: str, films: int, bot_username: str = "") -> tuple
         text=f"<b>EXIVUM · Films</b>\n\nWelcome, {escape(name or 'there')}.\nSearch by title or discover something new.\n\n<b>{films:,}</b> indexed film identities."
     rows: Rows = [[Btn("🔎 Search", "home:search"), Btn("🔥 Trending", "home:pop")],
                   [Btn("✨ Recently added", "home:new"), Btn("🎲 Surprise me", "home:sur")],
-                  [Btn("🔖 My watchlist", "ml"), Btn("🕘 Recent activity", "home:recent")],
+                  [Btn("🔖 My watchlist", "ml")],
                   [Btn("⚙ Preferences", "home:prefs"), Btn("Discover", "dc")]]
     if s.get("series_bot"):
         rows.append([Btn("📺 Switch to Series",url="https://t.me/"+str(s["series_bot"]).lstrip("@"))])
@@ -349,20 +349,25 @@ def digest_settings_screen(s: dict) -> tuple[str, Rows]:
     mode_line = (f"<b>One-tap copy → Group</b> (<a href=\"{escape(glink, quote=True)}\">link</a>)"
                  if glink else "<b>Bot DM deep links</b>")
     lines = [
-        "<b>Film Digest</b> · you approve every post",
+        "<b>Vesta · Film Digest Control Centre</b>",
         "",
         f"Update channel: {ch_line}",
+        f"Publishing: <b>{'enabled' if s.get('digest_enabled') else 'disabled'}</b>",
         f"Covered up to: <b>{escape(fmt(last_ts)) if last_ts else 'nothing yet'}</b> (Lagos)",
         f"Last post: <b>{escape(fmt(post.get('sent_at'))) if post.get('sent_at') else 'none yet'}</b>",
         f"Films per digest: <b>{cap}</b> · Release year rule: {yr_line}",
         f"Destination: {mode_line}",
         f"Footer: <b>{escape(footer) if footer.strip() else 'none'}</b>",
         "",
-        "Nothing is posted automatically. <b>Preview &amp; send</b> shows eligible films since the last cutoff, lets you reorder, drop or swap films, then posts it.",
+        f"Deadline: <b>{'1 PM Lagos' if s.get('film_digest_deadline',True) else 'off'}</b>. Preview &amp; send early, or let the bot publish automatically in popularity order.",
         "After posting, <b>Edit last post</b> adds films indexed since and updates the same message; anything indexed after the edit goes in the next digest.",
     ]
     rows: Rows = [
         [Btn("📝 Preview & send digest", "dg:prev")],
+        [Btn("Publishing: "+("on" if s.get("digest_enabled") else "off"),"dg:tog")],
+        [Btn("Missing / review", "dg:missing"), Btn("Digital / physical releases", "dg:upcoming")],
+        [Btn("Cinema releases", "dg:cinema"), Btn("1 PM auto-send on/off", "dg:deadline")],
+        [Btn("Admin briefing: "+("on" if s.get("film_schedule_briefing",True) else "off"),"dg:briefing")],
     ]
     if post.get("message_id"):
         rows.append([Btn("✏️ Edit last post", "dg:edit")])
@@ -390,6 +395,7 @@ def group_settings_screen(s: dict) -> tuple[str, Rows]:
         f"Group Images: <b>{'ON' if s.get('group_images_enabled', True) else 'OFF'}</b>\n"
         f"Group artwork: <b>{image_style(s,True).title()}</b> · private: <b>{image_style(s).title()}</b>\n"
         f"Group reactions: <b>{'ON' if s.get('group_reactions',False) else 'OFF'}</b>\n"
+        f"Private search reactions: <b>{'ON' if s.get('private_reactions',False) else 'OFF'}</b>\n"
         f"Hide near-duplicates: <b>{'ON' if s.get('hide_near_duplicates',False) else 'OFF'}</b>\n"
         f"Max Query Length: <b>{s.get('group_max_len', 60)} chars</b>\n"
         f"Series Group: <b>{escape(s.get('series_group') or 'Not set')}</b>\n\n"
@@ -403,7 +409,8 @@ def group_settings_screen(s: dict) -> tuple[str, Rows]:
         [Btn(f"Metadata: {'ON' if s.get('group_metadata_enabled', True) else 'OFF'}", "gst:meta"),
          Btn(f"Images: {'ON' if s.get('group_images_enabled', True) else 'OFF'}", "gst:img")],
         [Btn(f"Group art: {image_style(s,True).title()}", "gst:style"), Btn(f"Private art: {image_style(s).title()}", "gst:privateart")],
-        [Btn(f"Reactions: {'ON' if s.get('group_reactions',False) else 'OFF'}", "gst:react"), Btn(f"Hide duplicates: {'ON' if s.get('hide_near_duplicates',False) else 'OFF'}", "gst:dupes")],
+        [Btn(f"Group reactions: {'ON' if s.get('group_reactions',False) else 'OFF'}", "gst:react"), Btn(f"Hide duplicates: {'ON' if s.get('hide_near_duplicates',False) else 'OFF'}", "gst:dupes")],
+        [Btn(f"Private reactions: {'ON' if s.get('private_reactions',False) else 'OFF'}", "gst:privreact")],
         [Btn("‹ Settings", "st:refresh"), Btn("Close", "dx")]
     ]
     return text, rows

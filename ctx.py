@@ -161,7 +161,6 @@ class Ctx:
         self.stats_lock = asyncio.Lock()
         self.wl_cache: dict[int, list[str]] = {}
         self.card_prefs: dict[int,bool] = {}
-        self.recent_views: OrderedDict[int,list[str]] = OrderedDict()
         self.cards=MovieCards()
         self.variant_cache = VariantCache()
         self.expiry: dict[tuple[int, int], float] = {}
@@ -417,12 +416,6 @@ class Ctx:
         await self.store.set_compact_cards(uid,value)
         if len(self.card_prefs)>=5000: self.card_prefs.clear()
         self.card_prefs[uid]=value
-
-    def note_view(self,uid: int,fid: str):
-        old=self.recent_views.get(uid,[])
-        self.recent_views[uid]=[fid]+[x for x in old if x!=fid][:19]
-        self.recent_views.move_to_end(uid)
-        while len(self.recent_views)>2000: self.recent_views.popitem(last=False)
 
     async def save_watchlist(self, uid: int, ids: list[str]) -> None:
         self.wl_cache[uid] = ids

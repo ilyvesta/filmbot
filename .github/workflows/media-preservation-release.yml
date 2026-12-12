@@ -1,0 +1,19 @@
+name: Vesta media preservation and release regression
+on:
+  push:
+    branches: [main, v6.5-digest]
+    paths: ['.github/workflows/media-preservation-release.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m compileall -q . && python -m unittest discover -v -p 'test_*.py'

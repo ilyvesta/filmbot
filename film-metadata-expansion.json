@@ -1,14 +1,18 @@
 {
-  "original_retained": 1000,
-  "added": 1000,
-  "total": 2000,
+  "original_retained": 2000,
+  "added": 3000,
+  "total": 5000,
   "sources": {
-    "trending": 250,
-    "historical": 350,
-    "popular": 400
+    "trending": 450,
+    "historical": 600,
+    "popular": 750,
+    "local": 900,
+    "recent": 300
   },
-  "requests": 2283,
+  "requests": 7703,
   "errors": {},
-  "bytes": 910438,
+  "bytes": 2345393,
+  "backdrops": 4905,
+  "original_backdrops_retained": 1985,
   "database_writes": 0
 }

@@ -23,7 +23,7 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock,patch
-from movie_cards import MovieCards,metadata_lines
+from movie_cards import MovieCards,metadata_lines,MAX_CARDS
 from store import FileRec,DEFAULTS,MemoryStore
 from ctx import Ctx,Session
 from index import FilmIndex
@@ -80,7 +80,9 @@ class Cards(unittest.IsolatedAsyncioTestCase):
     async def test_seed_bound(self):
         cards=MovieCards()
         self.assertGreaterEqual(len(cards.rows),1000)
-        self.assertLessEqual(len(cards.rows),2000)
+        self.assertLessEqual(len(cards.rows),MAX_CARDS)
+        self.assertEqual(MAX_CARDS,5000)
+        self.assertEqual(len({v['tmdb'] for v in cards.rows.values()}),len(cards.rows))
         self.assertEqual(len(set(cards.rows)),len(cards.rows))
 
 class TargetedFlow(unittest.IsolatedAsyncioTestCase):
