@@ -95,3 +95,31 @@ class FilmDigestTests(unittest.IsolatedAsyncioTestCase):
         from film_digest_control import schedule_text
         data={"movies":[{"title":"Example","available":True,"events":[{"kind":"theatrical","date":"2026-12-13","region":"NG"}]}]}
         self.assertIn("Example",schedule_text(data,"cinema",now()))
+
+    async def test_recent_scores_require_exact_title_and_year(self):
+        from film_release_schedule import score_recent
+        from unittest.mock import patch
+        store=N(digest_window_films=AsyncMock(return_value=[
+            {"fid":"a","title":"Example","year":2026},
+            {"fid":"b","title":"Ambiguous","year":2026},
+            {"fid":"c","title":"Yearless","year":None}]))
+        async def get(path,params=None):
+            title=params["query"]
+            hits=[{"id":42,"title":title,"release_date":"2026-01-01","popularity":123}]
+            if title=="Ambiguous":hits.append(dict(hits[0],id=43))
+            return {"results":hits,"total_pages":1}
+        with patch("movie_cards.MovieCards",return_value=N(rows={},get=lambda *a:None)):
+            data=await score_recent(store,{"movies":[]},N(get=get))
+        self.assertEqual(set(data["recent_scores"]),{"a"})
+        self.assertEqual(data["recent_scores"]["a"]["popularity"],123)
+        self.assertEqual(data["score_summary"]["unresolved"],2)
+
+    async def test_score_cache_does_not_accept_changed_identity(self):
+        from film_digest_control import scores,scheduled_home_ids
+        from unittest.mock import patch
+        ctx=N(store=N(get_films_by_ids=AsyncMock(return_value={"a":{"title":"Other","year":2026},"b":{"title":"Example","year":2026}})))
+        data={"movies":[{"fid":"c","popularity":100,"events":[{"kind":"theatrical"}]},{"fid":"d","popularity":9,"events":[{"kind":"digital"}]}],
+              "recent_scores":{"a":{"title":"Example","year":2026,"popularity":20},"b":{"title":"Example","year":2026,"popularity":30}}}
+        with patch("film_digest_control.snapshot",AsyncMock(return_value=data)):
+            self.assertEqual(await scores(ctx),{"b":30,"c":100,"d":9})
+            self.assertEqual(await scheduled_home_ids(ctx),{"d"})
