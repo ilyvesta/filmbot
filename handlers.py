@@ -2147,7 +2147,7 @@ async def _digest_cb(ctx: Ctx, client, cb, show, arg: str) -> None:
     uid = cb.from_user.id
     parts = arg.split(":")
     act = parts[0]
-    if act in ("deadline","missing","upcoming","cinema"):
+    if act in ("deadline","missing","upcoming","cinema","briefing"):
         from film_digest_control import control
         await control(ctx,client,cb,show,act)
         return
@@ -3870,46 +3870,9 @@ def format_digest_messages(films: list[dict], bot_username: str, day_label: str)
 
 
 async def maybe_send_daily_digest(ctx: Ctx, client, now: datetime | None = None, force: bool = False) -> dict:
-    s = await ctx.settings()
-    if not force and not s.get("digest_auto"):
-        return {"published": 0, "reason": "manual_mode"}     # digests are approved and sent manually from the control panel
-    if not s.get("digest_channel") or (not force and not s.get("digest_enabled")):
-        return {"published": 0, "reason": "disabled_or_unconfigured"}
-    min_year = digest_min_year(s)
-    if min_year is None:
-        return {"published": 0, "reason": "year_rule_paused"}
-    cur_now = now or lagos_now()
-    due_cutoff = latest_due_cutoff(cur_now, 10, 0)
-    last_cutoff = s.get("digest_last_cutoff")
-    if last_cutoff is None:
-        if not force:
-            await ctx.set_setting("digest_last_cutoff", due_cutoff)
-            return {"published": 0, "reason": "initialized"}
-        last_cutoff = 0.0
-    if not force and due_cutoff <= float(last_cutoff):
-        return {"published": 0, "reason": "not_due"}
-    candidates = await ctx.store.digest_candidates(float(last_cutoff), due_cutoff, min_year=min_year)
-    if not candidates:
-        await ctx.set_setting("digest_last_cutoff", due_cutoff)
-        return {"published": 0, "reason": "no_candidates"}
-    req_rows, miss_rows = await ctx.store.demand_records()
-    ranked = rank_digest_films(candidates, req_rows, miss_rows, limit=digest_cap(s))
-    bot_user = await _digest_bot_username(ctx, client)
-    text = format_digest_post(ranked, bot_user, digest_footer(s), group_link=digest_group_link(s))
-    ch = s["digest_channel"]
-    while True:
-        try:
-            msg = await client.send_message(ch, text, parse_mode=HTML, disable_web_page_preview=True)
-            break
-        except FloodWait as e:
-            await asyncio.sleep(e.value + 1)
-    mid = int(getattr(msg, "id", 0) or getattr(msg, "message_id", 0))
-    await ctx.set_setting("digest_post", {
-        "channel": ch, "message_id": mid, "since": float(last_cutoff), "until": due_cutoff,
-        "fids": [f["fid"] for f in ranked], "sent_at": time.time(),
-    })
-    await ctx.set_setting("digest_last_cutoff", due_cutoff)
-    return {"published": len(ranked), "messages": 1, "films": ranked, "cutoff": due_cutoff}
+    from film_digest_control import deadline_tick
+    if force:return {"published":0,"reason":"use_digest_preview"}
+    return await deadline_tick(ctx,client,now)
 
 
 # ---------------------------------------------------------------- digest control panel (manual, with preview)
@@ -4166,7 +4129,7 @@ async def digest_publish(ctx: Ctx, client, draft: dict, now=None) -> tuple[bool,
 
 async def _digest_send(ctx: Ctx, client, draft: dict) -> tuple[bool, str]:
     """Send new digest or edit last post. Moves digest_last_cutoff to draft['until'] either way."""
-    s = await ctx.settings()
+    s = await ctx.store.settings()
     ch = s.get("digest_channel")
     if not ch:
         return False, "Set an update channel first."
