@@ -37,7 +37,7 @@ def status(row,now=None):
     if row.get("available"):return "available"
     home=[day_value(e["date"]) for e in row.get("events",[]) if e["kind"] in ("digital","physical")]
     home=[d for d in home if d]
-    if not home:return "theatrical_only"
+    if not home:return "theatrical_only" if row.get("events") else "unknown"
     if min(home)>today:return "upcoming_home"
     if min(home)==today:return "expected_today"
     if not row.get("fid"):return "identity_review"
