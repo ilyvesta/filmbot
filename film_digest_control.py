@@ -69,8 +69,12 @@ async def deadline_draft(ctx,now=None):
     if post.get("sent_at") and local_now(datetime.fromtimestamp(post["sent_at"],timezone.utc)).date().isoformat()==day:return None
     since=float(s["digest_last_cutoff"]) if s.get("digest_last_cutoff") is not None else cutoff-86400
     if since>=cutoff:return None
+    if getattr(ctx,"digest_empty_check",0)>time.monotonic():return None
     d=await build_digest_draft(ctx,since,cutoff)
-    return d if d["order"] else None
+    if not d["order"]:
+        ctx.digest_empty_check=time.monotonic()+300
+        return None
+    return d
 
 async def deadline_tick(ctx,client,now=None):
     from handlers import digest_publish
@@ -84,7 +88,9 @@ def schedule_text(data,view,now=None):
     movies=[]
     for r in data.get("movies",[]):
         st=status(r,now)
-        if st in groups[view] and r.get("events"):movies.append((r,st))
+        if view=="cinema":
+            if any(e["kind"] in ("theatrical","limited_theatrical") for e in r.get("events",[])):movies.append((r,st))
+        elif st in groups[view] and r.get("events"):movies.append((r,st))
     lines=[f"<b>Vesta · Film {view}</b>",f"{len(movies)} productions · dates are regional, not availability promises."]
     for r,st in movies[:25]:
         events=[e for e in r["events"] if (e["kind"] in ("digital","physical"))==(view!="cinema")]
@@ -97,16 +103,38 @@ async def control(ctx,client,cb,show,act):
     from ui import Btn,digest_settings_screen
     if not ctx.is_admin(cb.from_user.id):
         await cb.answer("Admins only.",show_alert=True);return
-    if act=="deadline":
-        s=await ctx.settings();await ctx.set_setting("film_digest_deadline",not s.get("film_digest_deadline",True))
+    if act in ("deadline","briefing"):
+        key="film_digest_deadline" if act=="deadline" else "film_schedule_briefing"
+        s=await ctx.settings();await ctx.set_setting(key,not s.get(key,True))
         t,r=digest_settings_screen(await ctx.settings());await show(t,r)
     else:
         data=await snapshot(ctx)
         await show(schedule_text(data,act) if data else "Film schedule unavailable. The external refresh has not supplied a recent snapshot.",[[Btn("Back","dg:menu")]])
     await cb.answer()
 
+async def briefing(ctx,client,now=None):
+    n=local_now(now)
+    if n.hour<8 or not (await ctx.settings()).get("film_schedule_briefing",True):return
+    key="briefing:"+n.date().isoformat()
+    if await col(ctx).find_one({"_id":key}):return
+    data=await snapshot(ctx)
+    if not data:return
+    # Use the cached reconciliation, not a second scan from the bot host.
+    sections=[("Missing / identity review","missing"),("Expected home releases","upcoming"),("Cinema releases","cinema")]
+    lines=["<b>Vesta · Daily film release briefing</b>","Availability as of the last external refresh; regional dates are not availability promises."]
+    for title,view in sections:
+        text=schedule_text(data,view,n).splitlines()
+        lines.extend(["",f"<b>{title}</b>",*text[1:2],*text[2:12]])
+    while len("\n".join(lines))>3800:lines.pop()
+    try:await col(ctx).insert_one({"_id":key,"status":"pending","created":time.time()})
+    except DuplicateKeyError:return
+    from handlers import notify_admins
+    await notify_admins(ctx,client,"\n".join(lines))
+    await col(ctx).update_one({"_id":key},{"$set":{"status":"attempted"}})
+
 async def run(ctx,client):
     registered=False
+    next_brief=0
     while True:
         await asyncio.sleep(60)
         if not getattr(ctx,"ready",False):continue
@@ -115,4 +143,7 @@ async def run(ctx,client):
                 await col(ctx).update_one({"_id":"runtime"},{"$set":{"protocol":1,"bot_id":int(ctx.bot_id),"username":ctx.bot_username}},upsert=True)
                 registered=True
             await deadline_tick(ctx,client)
+            if time.monotonic()>=next_brief:
+                next_brief=time.monotonic()+600
+                await briefing(ctx,client)
         except Exception:log.exception("Film Digest worker failed")
