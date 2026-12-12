@@ -1,5 +1,8 @@
 name: Vesta FilmBot v6.5 initial schedule cache
 on:
+  push:
+    branches: [v6.5-digest]
+    paths: ['.github/workflows/v65-cache-seed.yml']
   workflow_dispatch:
 permissions:
   contents: read
