@@ -625,8 +625,9 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
             src = await client.get_messages(rec.ch, rec.mid)
             if not src or getattr(src, "empty", False) or not (getattr(src, "document", None) or getattr(src, "video", None) or getattr(src, "audio", None)):
                 if quiet:ctx.stats.add("group_delivery_source_missing")
-                await _drop(ctx, rec)
-                await client.send_message(chat_id, "That file is gone from the channel. Try another version.")
+                # A missing Telegram source is not permission to delete recovery metadata.
+                log.warning("Source message missing; retained file index uid=%s", rec.uid)
+                await client.send_message(chat_id, "This file is currently unavailable from its storage channel. Its record has been retained for recovery. Try another version.")
                 return False
             if getattr(src,"caption",None):
                 cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer, source_caption=src.caption)
