@@ -45,6 +45,7 @@ class ExternalContext:
     async def set_setting(self,key,value):await self.store.set_setting(key,value)
 
 async def main(apply=False):
+    if apply:raise RuntimeError("External publication is disabled; only the live bot may publish.")
     store=MongoStore(os.environ["FILM_MONGO_URI"],os.getenv("FILM_DB") or "moviebot")
     try:
         ctx=ExternalContext(store)
