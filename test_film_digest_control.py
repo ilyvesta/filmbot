@@ -10,6 +10,7 @@ def now(hour=13,day=12):return datetime(2026,12,day,hour,tzinfo=LAGOS)
 
 class MemoryCollection:
     def __init__(self):self.docs={}
+    async def find_one(self,q):return self.docs.get(q['_id'])
     async def insert_one(self,d):
         if d["_id"] in self.docs:raise DuplicateKeyError("duplicate")
         self.docs[d["_id"]]=dict(d)
@@ -63,3 +64,34 @@ class FilmDigestTests(unittest.IsolatedAsyncioTestCase):
         d=await discover(Fake(),now())
         self.assertEqual(len(d["movies"]),1)
         self.assertEqual(d["movies"][0]["events"],[{"date":"2026-12-12","kind":"digital","region":"NG"}])
+
+    async def test_external_token_matches_runtime(self):
+        from tools.film_digest_fallback import TelegramAPI
+        client=TelegramAPI(None,"test-only")
+        client.request=AsyncMock(return_value={"id":12,"is_bot":True,"username":"ExampleBot"})
+        with self.assertRaises(RuntimeError):
+            await client.verify({"bot_id":13})
+        await client.verify({"bot_id":12})
+        self.assertEqual(client.me.username,"ExampleBot")
+        client.request=AsyncMock(return_value={"message_id":7})
+        self.assertEqual((await client.send_message(-100,"Example")).id,7)
+        client.request.assert_awaited_once()
+
+    async def test_briefing_is_private_and_once_per_day(self):
+        from film_digest_control import briefing
+        from unittest.mock import patch
+        c=MemoryCollection()
+        ctx=N(store=N(db={"film_digest_control":c}),settings=AsyncMock(return_value={}))
+        data={"movies":[{"title":"Example","events":[{"kind":"digital","date":"2026-12-13","region":"NG"}],"fid":"x"}]}
+        with patch("film_digest_control.snapshot",AsyncMock(return_value=data)),patch("handlers.notify_admins",AsyncMock()) as notify:
+            await briefing(ctx,None,now(7))
+            notify.assert_not_awaited()
+            await briefing(ctx,None,now(8))
+            await briefing(ctx,None,now(9))
+            notify.assert_awaited_once()
+            self.assertIn("Example",notify.await_args.args[2])
+
+    def test_cinema_calendar_includes_films_already_available(self):
+        from film_digest_control import schedule_text
+        data={"movies":[{"title":"Example","available":True,"events":[{"kind":"theatrical","date":"2026-12-13","region":"NG"}]}]}
+        self.assertIn("Example",schedule_text(data,"cinema",now()))
