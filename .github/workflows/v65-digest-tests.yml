@@ -54,7 +54,7 @@ jobs:
         if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.apply_cache)
         env:
           TMDB_READ_TOKEN: ${{ secrets.TMDB_READ_TOKEN }}
-          FILM_MONGO_URI: ${{ secrets.FILM_MAINTENANCE_MONGO_URI || secrets.FILM_MONGO_URI }}
+          FILM_MONGO_URI: ${{ secrets.FILM_DIGEST_MONGO_URI }}
           FILM_DB: ${{ secrets.FILM_DB }}
         run: python tools/film_schedule_worker.py --apply
       - uses: actions/upload-artifact@v4
