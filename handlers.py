@@ -959,7 +959,7 @@ async def _configure_digest_channel(ctx: Ctx, client, m, raw_target) -> bool:
     await ctx.set_setting("digest_enabled", True)
     s = await ctx.settings()
     if s.get("digest_last_cutoff") is None:
-        await ctx.set_setting("digest_last_cutoff", latest_due_cutoff(lagos_now(), 10, 0))
+        await ctx.set_setting("digest_last_cutoff", latest_due_cutoff(lagos_now(), 13, 0))
     return True
 
 
@@ -2147,6 +2147,10 @@ async def _digest_cb(ctx: Ctx, client, cb, show, arg: str) -> None:
     uid = cb.from_user.id
     parts = arg.split(":")
     act = parts[0]
+    if act in ("deadline","missing","upcoming","cinema"):
+        from film_digest_control import control
+        await control(ctx,client,cb,show,act)
+        return
     if act in _DIGEST_PANEL_ACTS:
         await digest_panel_cb(ctx, client, cb, show, parts)
         return
@@ -3973,10 +3977,14 @@ async def _digest_bot_username(ctx: Ctx, client) -> str:
 
 async def build_digest_draft(ctx: Ctx, since: float, until: float, mode: str = "new",
                              base_fids: list[str] | None = None) -> dict:
+    from film_digest_control import scores,saved,choose
+    from parse import VIDEO_EXTS
     s = await ctx.settings()
     cap = digest_cap(s)
     min_year = digest_min_year(s)
-    base = [str(x) for x in (base_fids or ())]
+    included,excluded=await saved(ctx,since) if mode=="new" else ([],[])
+    base = list(dict.fromkeys([str(x) for x in (base_fids or ())]+included))
+    popularity=await scores(ctx)
 
     window_films = await ctx.store.digest_window_films(float(since), float(until), limit=500)
     by_fid: dict[str, dict] = {f["fid"]: dict(f) for f in window_films}
@@ -3986,9 +3994,9 @@ async def build_digest_draft(ctx: Ctx, since: float, until: float, mode: str = "
             for fid, f in (await ctx.store.get_films_by_ids(missing_base)).items():
                 by_fid[fid] = dict(f)
 
-    req_rows, miss_rows = await ctx.store.demand_records()
-    for f in by_fid.values():
-        f["demand"] = _interested_user_count(f, req_rows, miss_rows)
+    for fid,f in by_fid.items():
+        f["popularity"]=popularity.get(fid,0)
+        f["demand"]=0
 
     eligible: set[str] = set()
     if min_year is not None:
@@ -3996,17 +4004,13 @@ async def build_digest_draft(ctx: Ctx, since: float, until: float, mode: str = "
             if f.get("year") is not None and int(f["year"]) >= min_year:
                 eligible.add(f["fid"])
 
+    eligible.update(f["fid"] for f in window_films if f["fid"] in popularity)
     selected_pool = eligible | {fid for fid in base if fid in by_fid}
-    entries: dict[str, dict] = {fid: by_fid[fid] for fid in selected_pool}
-    ranked_ids = sorted(
-        entries,
-        key=lambda x: (-int(entries[x].get("demand") or 0), -float(entries[x].get("ts") or 0), x),
-    )
-    if mode == "edit":
-        base_set = set(base)
-        order = [x for x in ranked_ids if x not in base_set] + [x for x in base if x in entries]
-    else:
-        order = ranked_ids
+    entries={}
+    for fid in selected_pool:
+        if any((r.ext or "").casefold() in VIDEO_EXTS for r in await ctx.store.film_files(fid)):
+            entries[fid]=by_fid[fid]
+    order=choose(entries,cap,included,excluded)
 
     others: list[dict] = []
     other_candidates = [f for f in window_films if f["fid"] not in entries]
@@ -4021,7 +4025,8 @@ async def build_digest_draft(ctx: Ctx, since: float, until: float, mode: str = "
         "cap": cap,
         "min_year": min_year,
         "order": order[:cap],
-        "dropped": order[cap:],
+        "dropped": [fid for fid in entries if fid not in order],
+        "included":included,"excluded":excluded,
         "entries": entries,
         "others": others,
         "sel": 0,
@@ -4101,7 +4106,7 @@ def digest_preview_screen(draft: dict, s: dict) -> tuple[str, list]:
     for i in range(0, len(nums), 5):
         rows.append(nums[i:i + 5])
     if order:
-        rows.append([Btn("⏫ Top", "dg:top"), Btn("🔼 Up", "dg:up"), Btn("🔽 Down", "dg:down"), Btn("❌ Drop", "dg:drop")])
+        rows.append([Btn("❌ Drop", "dg:drop")])
     bench_n = len(draft.get("dropped") or ()) + len(draft.get("others") or ())
     rows.append([Btn(f"➕ Add / swap in ({bench_n})", "dg:bench:0"), Btn("♻️ Refresh", "dg:refresh")])
     rows.append([Btn("✅ Update the post" if edit else "✅ Send to channel", "dg:send")])
@@ -4154,7 +4159,12 @@ def digest_bench_screen(draft: dict, page: int) -> tuple[str, list]:
     return "\n".join(lines), rows
 
 
-async def digest_publish(ctx: Ctx, client, draft: dict) -> tuple[bool, str]:
+async def digest_publish(ctx: Ctx, client, draft: dict, now=None) -> tuple[bool, str]:
+    from film_digest_control import publish,rank
+    draft=dict(draft,order=rank(draft["entries"],draft["order"]))
+    return await publish(ctx,client,draft,_digest_send,now)
+
+async def _digest_send(ctx: Ctx, client, draft: dict) -> tuple[bool, str]:
     """Send new digest or edit last post. Moves digest_last_cutoff to draft['until'] either way."""
     s = await ctx.settings()
     ch = s.get("digest_channel")
@@ -4203,8 +4213,8 @@ async def digest_publish(ctx: Ctx, client, draft: dict) -> tuple[bool, str]:
             }
     except Exception as e:
         return False, f"Telegram refused it: {str(e)[:160]}"
-    await ctx.set_setting("digest_post", new_post)
-    await ctx.set_setting("digest_last_cutoff", draft["until"])
+    await ctx.store.db.settings.update_one({"_id":"main"},{"$set":{"digest_post":new_post,"digest_last_cutoff":draft["until"]}},upsert=True)
+    ctx._settings=None
     return True, f"{len(order)} film{'s' if len(order) != 1 else ''}"
 
 
@@ -4280,7 +4290,7 @@ async def digest_panel_cb(ctx: Ctx, client, cb, show, parts: list[str]) -> None:
             since, base = float(post.get("since") or 0), list(post.get("fids") or ())
         else:
             last = s.get("digest_last_cutoff")
-            since, base = (float(last) if last is not None else latest_due_cutoff(lagos_now(), 10, 0)), None
+            since, base = (float(last) if last is not None else latest_due_cutoff(lagos_now(), 13, 0)), None
         await cb.answer("Building the preview…")
         d = await build_digest_draft(ctx, since, now, mode, base)
         d["posted"] = list(base or ())
@@ -4392,18 +4402,15 @@ async def digest_panel_cb(ctx: Ctx, client, cb, show, parts: list[str]) -> None:
         if not order or i >= len(order):
             await cb.answer()
             return
-        if act == "top" and i > 0:
-            order.insert(0, order.pop(i))
-            d["sel"] = 0
-        elif act == "up" and i > 0:
-            order[i - 1], order[i] = order[i], order[i - 1]
-            d["sel"] = i - 1
-        elif act == "down" and i < len(order) - 1:
-            order[i + 1], order[i] = order[i], order[i + 1]
-            d["sel"] = i + 1
-        elif act == "drop":
-            d.setdefault("dropped", []).insert(0, order.pop(i))
-            d["sel"] = max(0, min(i, len(order) - 1))
+        if act!="drop":
+            await cb.answer("Order follows TMDB popularity.");return
+        fid=order.pop(i)
+        d.setdefault("dropped",[]).insert(0,fid)
+        d["sel"]=max(0,min(i,len(order)-1))
+        d["included"]=[x for x in d.get("included",[]) if x!=fid]
+        d["excluded"]=list(dict.fromkeys(d.get("excluded",[])+[fid]))
+        from film_digest_control import remember
+        await remember(ctx,d)
         await render_preview()
         return
     if act == "bench":
@@ -4423,18 +4430,27 @@ async def digest_panel_cb(ctx: Ctx, client, cb, show, parts: list[str]) -> None:
             if e is None:
                 await cb.answer("That film is no longer available in this window.", show_alert=True)
                 return
+            from parse import VIDEO_EXTS
+            if not any((r.ext or "").casefold() in VIDEO_EXTS for r in await ctx.store.film_files(fid)):
+                await cb.answer("No indexed video.",show_alert=True);return
             d["entries"][fid] = e
         if fid in d.get("dropped", []):
             d["dropped"].remove(fid)
         d["others"] = [o for o in d.get("others", []) if o["fid"] != fid]
         if len(order) >= d["cap"] and order:
             i = min(d.get("sel", 0), len(order) - 1)
-            d.setdefault("dropped", []).insert(0, order[i])
+            removed=order[i]
+            d.setdefault("dropped", []).insert(0, removed)
             order[i] = fid
-            d["sel"] = i
+            d["excluded"]=list(dict.fromkeys(d.get("excluded",[])+[removed]))
+            d["included"]=[x for x in d.get("included",[]) if x!=removed]
         else:
             order.insert(0, fid)
-            d["sel"] = 0
+        d["included"]=list(dict.fromkeys(d.get("included",[])+[fid]))
+        d["excluded"]=[x for x in d.get("excluded",[]) if x!=fid]
+        from film_digest_control import remember,rank
+        d["order"]=rank(d["entries"],order);d["sel"]=d["order"].index(fid)
+        await remember(ctx,d)
         await render_preview("Added.")
         return
     if act == "send":
@@ -4461,7 +4477,6 @@ async def stats_job(ctx: Ctx, client, tick: int = 60) -> None:
         try:
             await ctx.flush_stats()
             await maybe_send_summary(ctx, client)
-            await maybe_send_daily_digest(ctx, client)
         except Exception:
             log.exception("stats job failed")
 
