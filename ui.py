@@ -349,7 +349,7 @@ def digest_settings_screen(s: dict) -> tuple[str, Rows]:
     mode_line = (f"<b>One-tap copy → Group</b> (<a href=\"{escape(glink, quote=True)}\">link</a>)"
                  if glink else "<b>Bot DM deep links</b>")
     lines = [
-        "<b>Film Digest</b> · you approve every post",
+        "<b>Vesta · Film Digest Control Centre</b>",
         "",
         f"Update channel: {ch_line}",
         f"Covered up to: <b>{escape(fmt(last_ts)) if last_ts else 'nothing yet'}</b> (Lagos)",
@@ -358,11 +358,13 @@ def digest_settings_screen(s: dict) -> tuple[str, Rows]:
         f"Destination: {mode_line}",
         f"Footer: <b>{escape(footer) if footer.strip() else 'none'}</b>",
         "",
-        "Nothing is posted automatically. <b>Preview &amp; send</b> shows eligible films since the last cutoff, lets you reorder, drop or swap films, then posts it.",
+        f"Deadline: <b>{'1 PM Lagos' if s.get('film_digest_deadline',True) else 'off'}</b>. Preview &amp; send early, or let the bot publish automatically in popularity order.",
         "After posting, <b>Edit last post</b> adds films indexed since and updates the same message; anything indexed after the edit goes in the next digest.",
     ]
     rows: Rows = [
         [Btn("📝 Preview & send digest", "dg:prev")],
+        [Btn("Missing / review", "dg:missing"), Btn("Digital / physical releases", "dg:upcoming")],
+        [Btn("Cinema releases", "dg:cinema"), Btn("1 PM auto-send on/off", "dg:deadline")],
     ]
     if post.get("message_id"):
         rows.append([Btn("✏️ Edit last post", "dg:edit")])
