@@ -352,6 +352,7 @@ def digest_settings_screen(s: dict) -> tuple[str, Rows]:
         "<b>Vesta · Film Digest Control Centre</b>",
         "",
         f"Update channel: {ch_line}",
+        f"Publishing: <b>{'enabled' if s.get('digest_enabled') else 'disabled'}</b>",
         f"Covered up to: <b>{escape(fmt(last_ts)) if last_ts else 'nothing yet'}</b> (Lagos)",
         f"Last post: <b>{escape(fmt(post.get('sent_at'))) if post.get('sent_at') else 'none yet'}</b>",
         f"Films per digest: <b>{cap}</b> · Release year rule: {yr_line}",
@@ -363,6 +364,7 @@ def digest_settings_screen(s: dict) -> tuple[str, Rows]:
     ]
     rows: Rows = [
         [Btn("📝 Preview & send digest", "dg:prev")],
+        [Btn("Publishing: "+("on" if s.get("digest_enabled") else "off"),"dg:tog")],
         [Btn("Missing / review", "dg:missing"), Btn("Digital / physical releases", "dg:upcoming")],
         [Btn("Cinema releases", "dg:cinema"), Btn("1 PM auto-send on/off", "dg:deadline")],
         [Btn("Admin briefing: "+("on" if s.get("film_schedule_briefing",True) else "off"),"dg:briefing")],
