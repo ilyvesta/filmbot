@@ -365,6 +365,7 @@ def digest_settings_screen(s: dict) -> tuple[str, Rows]:
         [Btn("📝 Preview & send digest", "dg:prev")],
         [Btn("Missing / review", "dg:missing"), Btn("Digital / physical releases", "dg:upcoming")],
         [Btn("Cinema releases", "dg:cinema"), Btn("1 PM auto-send on/off", "dg:deadline")],
+        [Btn("Admin briefing: "+("on" if s.get("film_schedule_briefing",True) else "off"),"dg:briefing")],
     ]
     if post.get("message_id"):
         rows.append([Btn("✏️ Edit last post", "dg:edit")])
