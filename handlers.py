@@ -3940,7 +3940,7 @@ async def _digest_bot_username(ctx: Ctx, client) -> str:
 
 async def build_digest_draft(ctx: Ctx, since: float, until: float, mode: str = "new",
                              base_fids: list[str] | None = None) -> dict:
-    from film_digest_control import scores,saved,choose
+    from film_digest_control import scores,saved,choose,scheduled_home_ids
     from parse import VIDEO_EXTS
     s = await ctx.settings()
     cap = digest_cap(s)
@@ -3967,7 +3967,8 @@ async def build_digest_draft(ctx: Ctx, since: float, until: float, mode: str = "
             if f.get("year") is not None and int(f["year"]) >= min_year:
                 eligible.add(f["fid"])
 
-    eligible.update(f["fid"] for f in window_films if f["fid"] in popularity)
+    scheduled=await scheduled_home_ids(ctx)
+    eligible.update(f["fid"] for f in window_films if f["fid"] in scheduled)
     selected_pool = eligible | {fid for fid in base if fid in by_fid}
     entries={}
     for fid in selected_pool:
