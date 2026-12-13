@@ -396,6 +396,8 @@ async def load_variants(ctx: Ctx, fid: str) -> list[FileRec]:
     ctx.variant_misses += 1
     revision = ctx.variant_cache.revision
     files = await ctx.store.film_files(fid)
+    from media_reference import selectable
+    files = [r for r in files if selectable(r)]
     files.sort(key=lambda r: ((r.ext or "").lower() not in SUB_EXTS, quality_key_of(r.res, r.src), r.size),
                reverse=True)
     if revision == ctx.variant_cache.revision:
@@ -586,6 +588,16 @@ async def on_chat_member(ctx: Ctx, client, upd) -> None:
 
 
 # ---------------------------------------------------------------- delivering files
+async def observe_source(ctx,rec,state):
+    if getattr(rec,"source_state",None)==state:return
+    try:
+        await ctx.store.mark_source(rec,state)
+        rec.source_state=state
+        ctx.variant_cache.invalidate(rec.film)
+    except Exception:
+        log.warning("Could not persist source observation; file metadata retained")
+
+
 def file_action_rows(uid):
     return [[Btn("Report a problem", f"rep:{uid}")], [Btn("Media Information", f"mi:{uid}")]]
 
@@ -627,6 +639,7 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
                 if quiet:ctx.stats.add("group_delivery_source_missing")
                 # Retain the index and try only a previously captured reusable ID.
                 log.warning("Source message missing; retained file index uid=%s", rec.uid)
+                if src and getattr(src,"empty",False):await observe_source(ctx,rec,"missing")
                 if rec.tg_file_id:
                     sent=await client.send_cached_media(chat_id,rec.tg_file_id,caption=cap,parse_mode=HTML,
                         protect_content=bool(s.get("protect",False)),reply_markup=kb(file_action_rows(rec.uid)))
@@ -637,9 +650,11 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
             source_media=getattr(src,"document",None) or getattr(src,"video",None) or getattr(src,"audio",None)
             if getattr(source_media,"file_unique_id",None)!=rec.uid:
                 log.warning("Source media identity changed; retained original record uid=%s",rec.uid)
+                await observe_source(ctx,rec,"mismatch")
                 if not quiet:await client.send_message(chat_id,"The storage reference no longer matches this file. Its record has been retained.")
                 return False
             await remember(ctx.store,rec,src)
+            await observe_source(ctx,rec,"verified")
             if getattr(src,"caption",None):
                 cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer, source_caption=src.caption)
                 if len(cap)>1024: cap=cap[:1020]+"…"
@@ -2516,7 +2531,7 @@ async def _index_messages_locked(ctx: Ctx, msgs) -> IndexSummary:
     films: dict[str, tuple] = {}
     notes: list[dict] = []
     from media_reference import media_id
-    trusted=getattr(ctx.cfg,"recovery_channels",frozenset())
+    trusted=getattr(getattr(ctx,"cfg",None),"recovery_channels",frozenset())
     recovered={}
     if trusted:
         refs=[]
