@@ -22,6 +22,7 @@ class Config:
     db_name: str
     inbox_channel: int | None      # where requests and file reports are posted (None = DM the admins)
     port: int
+    recovery_channels: frozenset[int] = frozenset()
 
 
 def _ints(raw: str) -> list[int]:
@@ -57,6 +58,13 @@ def load(env=os.environ) -> Config:
         errors.append("BOT_TOKEN doesn't look right (expected 123456:ABC...)")
     admins = ints("ADMINS")
     channels = ints("FILE_CHANNELS", negative=True)
+    try:
+        recovery_channels = frozenset(_ints(env.get("RECOVERY_CHANNELS", "")))
+    except ValueError:
+        errors.append("RECOVERY_CHANNELS must contain comma-separated numeric channel IDs")
+        recovery_channels = frozenset()
+    if not recovery_channels.issubset(channels):
+        errors.append("RECOVERY_CHANNELS must be a subset of FILE_CHANNELS")
     uri = need("DATABASE_URI")
     if uri and not uri.startswith(("mongodb://", "mongodb+srv://")):
         errors.append("DATABASE_URI must start with mongodb+srv://")
@@ -69,4 +77,4 @@ def load(env=os.environ) -> Config:
         raise ConfigError("Fix these environment variables:\n - " + "\n - ".join(errors))
     return Config(int(api_id), api_hash, token, frozenset(admins), frozenset(channels), uri,
                   (env.get("DATABASE_NAME") or "moviebot").strip(), int(log) if log else None,
-                  int(env.get("PORT") or 10000))
+                  int(env.get("PORT") or 10000), recovery_channels)
