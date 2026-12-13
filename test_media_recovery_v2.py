@@ -23,11 +23,12 @@ class MediaAuditTests(unittest.TestCase):
         self.assertTrue(selectable(N(source_state="missing",tg_file_id="cached")))
     def test_modern_configured_channel_range(self):
         from pyrogram import utils
-        old=utils.MIN_CHANNEL_ID
+        old=getattr(utils,"MIN_CHANNEL_ID",None)
         try:
             configure_channel_range([-1005637590725])
             self.assertEqual(utils.get_peer_type(-1005637590725),"channel")
-        finally:utils.MIN_CHANNEL_ID=old
+        finally:
+            if old is not None:utils.MIN_CHANNEL_ID=old
 
 from unittest.mock import AsyncMock
 from store import FileRec,MemoryStore
