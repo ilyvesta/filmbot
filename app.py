@@ -77,6 +77,8 @@ async def main() -> None:
     except ConfigError as e:
         raise SystemExit(str(e))
     from pyrogram import Client, idle
+    from media_reference import configure_channel_range
+    configure_channel_range(cfg.file_channels)
     import handlers
 
     store = MongoStore(cfg.mongo_uri, cfg.db_name)
