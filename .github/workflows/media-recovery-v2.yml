@@ -1,4 +1,4 @@
-name: Media recovery v2 release gate
+name: Media recovery v2 verified release gate
 on:
   push:
     branches: [main, media-recovery-v2]
