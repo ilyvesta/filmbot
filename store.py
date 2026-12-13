@@ -45,6 +45,7 @@ class FileRec:
     ext: str | None = None
     caption: str = ""
     tg_file_id: str | None = None
+    source_state: str | None = None   # last verified source observation, not delivery guarantee
 
 
 def _meta(r: FileRec) -> dict:
@@ -54,13 +55,13 @@ def _meta(r: FileRec) -> dict:
 
 
 def _doc(r: FileRec) -> dict:
-    return {"f": r.film, "c": r.ch, "m": r.mid, **_meta(r)}
+    return {"f": r.film, "c": r.ch, "m": r.mid, **_meta(r), **({"source_state":"verified"} if r.tg_file_id else {})}
 
 
 def _rec(d: dict) -> FileRec:
     return FileRec(d["_id"], d["f"], d["c"], d["m"], d.get("z", 0), d.get("r"), d.get("s"),
                    tuple(d.get("l", ())), d.get("n", ""), d.get("k"), d.get("g"),
-                   tuple(d.get("t", ())), d.get("x"), d.get("cap", ""), d.get("tg_file_id"))
+                   tuple(d.get("t", ())), d.get("x"), d.get("cap", ""), d.get("tg_file_id"), d.get("source_state"))
 
 
 def _today() -> str:
@@ -174,10 +175,14 @@ class MemoryStore:
             if ch not in recovery_channels or not file_id:continue
             r=self.files.get(uid)
             if not r:continue
-            if r.ch == ch and r.mid > mid:continue
-            r.ch,r.mid,r.tg_file_id=ch,mid,file_id
             result[uid]=r.film
+            if r.ch == ch and r.mid > mid:continue
+            r.ch,r.mid,r.tg_file_id,r.source_state=ch,mid,file_id,"verified"
         return result
+
+    async def mark_source(self,rec,state):
+        r=self.files.get(rec.uid)
+        if r and (r.ch,r.mid)==(rec.ch,rec.mid):r.source_state=state
 
     async def remember_media_id(self, uid: str, file_id: str) -> None:
         if file_id and uid in self.files:self.files[uid].tg_file_id=file_id
@@ -754,6 +759,9 @@ class MongoStore:
             ops.append(UpdateOne({"_id":uid,"c":row["c"],"m":row["m"]},{"$set":values}))
         if ops:await self.db.files.bulk_write(ops,ordered=False)
         return result
+
+    async def mark_source(self,rec,state):
+        await self.db.files.update_one({"_id":rec.uid,"c":rec.ch,"m":rec.mid},{"$set":{"source_state":state}})
 
     async def remember_media_id(self, uid: str, file_id: str) -> None:
         if file_id:
