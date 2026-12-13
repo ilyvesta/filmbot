@@ -105,7 +105,7 @@ class MemoryStore:
             yield {"fid": fid, "title": d["t"], "year": d["y"], "n": d["n"], "hits": d["h"],
                    "aliases": list(d["a"])}
 
-    async def add_files(self, recs: list[FileRec], films: dict[str, tuple]) -> tuple[list[FileRec], int, list]:
+    async def add_files(self, recs: list[FileRec], films: dict[str, tuple], recovery_channels=()) -> tuple[list[FileRec], int, list]:
         """(newly added, how many we already had, [(look-alike record, uid of the copy we kept)])"""
         new, known, look, seen = [], 0, [], {}
         have: dict[tuple, str] = {}
@@ -123,7 +123,7 @@ class MemoryStore:
                     old.caption = r.caption
                 continue
             key = dupe_key(r.film, r.size, r.ext, r.langs)
-            if r.size and (key in have or key in seen):
+            if r.size and (key in have or key in seen) and not (r.ch in recovery_channels and r.tg_file_id):
                 look.append((r, have.get(key) or seen[key]))
                 continue
             if r.size:
@@ -165,6 +165,19 @@ class MemoryStore:
 
     async def film_files(self, fid: str) -> list[FileRec]:
         return [r for r in self.files.values() if r.film == fid]
+
+    async def rebind_recovered(self, refs, recovery_channels):
+        """Only exact Telegram identities from explicitly trusted channels.
+        Preserve catalogue identity, counts, and metadata; never create a row."""
+        result = {}
+        for uid,ch,mid,file_id in refs:
+            if ch not in recovery_channels or not file_id:continue
+            r=self.files.get(uid)
+            if not r:continue
+            if r.ch == ch and r.mid > mid:continue
+            r.ch,r.mid,r.tg_file_id=ch,mid,file_id
+            result[uid]=r.film
+        return result
 
     async def remember_media_id(self, uid: str, file_id: str) -> None:
         if file_id and uid in self.files:self.files[uid].tg_file_id=file_id
@@ -679,7 +692,7 @@ class MongoStore:
             yield {"fid": d["_id"], "title": d["t"], "year": d.get("y"), "n": d.get("n", 0),
                    "hits": d.get("h", 0), "aliases": d.get("a", [])}
 
-    async def add_files(self, recs: list[FileRec], films: dict[str, tuple]) -> tuple[list[FileRec], int, list]:
+    async def add_files(self, recs: list[FileRec], films: dict[str, tuple], recovery_channels=()) -> tuple[list[FileRec], int, list]:
         """(newly added, how many we already had, [(look-alike record, uid of the copy we kept)])"""
         from pymongo import UpdateOne
         if not recs:
@@ -697,7 +710,7 @@ class MongoStore:
         new, look, seen = [], [], {}
         for r in fresh:
             key = dupe_key(r.film, r.size, r.ext, r.langs)
-            if r.size and (key in existing or key in seen):
+            if r.size and (key in existing or key in seen) and not (r.ch in recovery_channels and r.tg_file_id):
                 look.append((r, existing.get(key) or seen[key]))    # same film, same byte size: a re-upload
                 continue
             if r.size:
@@ -722,6 +735,25 @@ class MongoStore:
 
     async def film_files(self, fid: str) -> list[FileRec]:
         return [_rec(d) async for d in self.db.files.find({"f": fid})]
+
+    async def rebind_recovered(self, refs, recovery_channels):
+        """Exact-match recovery only; old source retained for audit, no upsert."""
+        from pymongo import UpdateOne
+        refs={uid:(ch,mid,file_id) for uid,ch,mid,file_id in refs if ch in recovery_channels and file_id}
+        if not refs:return {}
+        result={}
+        ops=[]
+        async for row in self.db.files.find({"_id":{"$in":list(refs)}},{"_id":1,"f":1,"c":1,"m":1,"source_before_recovery":1}):
+            uid=row["_id"];ch,mid,file_id=refs[uid]
+            result[uid]=row["f"]
+            # Do not let a historical replay move a pointer backwards in the same channel.
+            if row["c"] == ch and row["m"] > mid:continue
+            values={"c":ch,"m":mid,"tg_file_id":file_id,"source_state":"verified"}
+            if (row["c"],row["m"])!=(ch,mid) and "source_before_recovery" not in row:
+                values["source_before_recovery"]={"c":row["c"],"m":row["m"]}
+            ops.append(UpdateOne({"_id":uid,"c":row["c"],"m":row["m"]},{"$set":values}))
+        if ops:await self.db.files.bulk_write(ops,ordered=False)
+        return result
 
     async def remember_media_id(self, uid: str, file_id: str) -> None:
         if file_id:
