@@ -2515,10 +2515,27 @@ async def _index_messages_locked(ctx: Ctx, msgs) -> IndexSummary:
     recs: list[FileRec] = []
     films: dict[str, tuple] = {}
     notes: list[dict] = []
+    from media_reference import media_id
+    trusted=getattr(ctx.cfg,"recovery_channels",frozenset())
+    recovered={}
+    if trusted:
+        refs=[]
+        for m in msgs:
+            if m.chat.id not in trusted:continue
+            media=getattr(m,"document",None) or getattr(m,"video",None) or getattr(m,"audio",None)
+            uid=getattr(media,"file_unique_id",None)
+            value=media_id(m,uid) if uid else None
+            if value:refs.append((uid,m.chat.id,m.id,value))
+        recovered=await ctx.store.rebind_recovered(refs,trusted)
+        for fid in set(recovered.values()):ctx.variant_cache.invalidate(fid)
     for m in msgs:
         if not (m.document or m.video or m.audio):
             continue
         s.seen += 1
+        original_media=m.document or m.video or m.audio
+        if m.chat.id in trusted and getattr(original_media,"file_unique_id",None) in recovered:
+            s.known += 1
+            continue
         media, _ = _media_of(m)
         if media is None:
             s.other += 1
@@ -2546,10 +2563,10 @@ async def _index_messages_locked(ctx: Ctx, msgs) -> IndexSummary:
         from media_reference import media_id
         recs.append(FileRec(media.file_unique_id, fid, m.chat.id, m.id, size, p.resolution,
                             p.source, p.languages, (fname or "")[:255], p.codec, p.group, p.tags, p.ext, caption_evidence(m.caption), tg_file_id=media_id(m,media.file_unique_id)))
-    new, known, look = await ctx.store.add_files(recs, films)
+    new, known, look = await ctx.store.add_files(recs, films, recovery_channels=trusted) if trusted else await ctx.store.add_files(recs, films)
     for fid in ({r.film for r in new} | ({r.film for r in recs} if known else set())):
         ctx.variant_cache.invalidate(fid)
-    s.added, s.known, s.lookalike = len(new), known, len(look)
+    s.added, s.known, s.lookalike = len(new), s.known + known, len(look)
     for r, kept in look:
         notes.append({"kind": "lookalike", "uid": r.uid, "name": r.name, "ch": r.ch, "mid": r.mid,
                       "size": r.size, "keep": kept})
@@ -2574,10 +2591,11 @@ async def on_channel_file(ctx: Ctx, client, m) -> None:
             if media is None:
                 return
             # Queue only metadata; never retain whole Telegram Client/Message graphs.
+            from media_reference import media_id
             payload = NS(file_name=getattr(media,"file_name",None), file_size=media.file_size,
-                         file_unique_id=media.file_unique_id, mime_type=getattr(media,"mime_type",None))
+                         file_unique_id=media.file_unique_id, file_id=media_id(m,media.file_unique_id), mime_type=getattr(media,"mime_type",None))
             msg = NS(chat=NS(id=m.chat.id),id=m.id,caption=m.caption,document=payload if m.document else None,
-                     video=payload if m.video else None,audio=None)
+                     video=payload if m.video else None,audio=payload if m.audio else None)
             ctx.catchup_high[m.chat.id] = max(ctx.catchup_high.get(m.chat.id,0),m.id)
             try:
                 ctx.auto_queue.put_nowait(msg)
