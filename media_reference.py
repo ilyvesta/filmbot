@@ -31,5 +31,7 @@ def configure_channel_range(channels):
     Extend only to the explicitly configured channel IDs within Telegram's
     channel-shaped numeric range; Telegram still authorizes every access."""
     from pyrogram import utils
-    newer=[int(ch) for ch in channels if -1009999999999 <= int(ch) < utils.MIN_CHANNEL_ID]
-    if newer:utils.MIN_CHANNEL_ID=min(utils.MIN_CHANNEL_ID,*newer)
+    legacy_min=getattr(utils,"MIN_CHANNEL_ID",None)
+    if legacy_min is None:return  # Kurigram already uses the modern peer range.
+    newer=[int(ch) for ch in channels if -1009999999999 <= int(ch) < legacy_min]
+    if newer:utils.MIN_CHANNEL_ID=min(legacy_min,*newer)
