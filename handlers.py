@@ -33,7 +33,7 @@ from ui import Btn
 log = logging.getLogger("moviebot")
 HTML = ParseMode.HTML
 GROUPS = (ChatType.GROUP, ChatType.SUPERGROUP)
-ADMIN_CMDS = ["perf", "setseries", "setseriesgroup", "groupsettings", "donorsettings", "delreq", "setsummary", "purgeseries", "stats", "forcesub", "settings", "index", "indexstop", "requests", "misses", "alias", "ban",
+ADMIN_CMDS = ["mediaaudit", "perf", "setseries", "setseriesgroup", "groupsettings", "donorsettings", "delreq", "setsummary", "purgeseries", "stats", "forcesub", "settings", "index", "indexstop", "requests", "misses", "alias", "ban",
               "unban", "dedupe", "skipped", "reparse", "picks", "curated", "customize", "setwelcome", "setabout", "setimage",
               "clearimage", "setlinks", "clearlinks", "setfooter", "setpicks", "preview",
               "donor", "setdonate", "setcontact", "addpromo", "delpromo", "promos", "underscoreaudit", "digest", "setupdatechannel", "recoversizes", "images", "survey", "parserrules", "testparse", "settitle", "setyear", "locktitle", "unlocktitle", "reparsefile", "reparsefilm", "dbsize", "catalogueaudit", "duplicatepreview", "filmids", "filmrepair", "metadata"]
@@ -3094,6 +3094,11 @@ async def on_admin_cmd(ctx: Ctx, client, m) -> None:
         return
     cmd, args = m.command[0].lower(), m.command[1:]
     say = lambda t, rows=None: m.reply_text(t, parse_mode=HTML, reply_markup=kb(rows))   # noqa: E731
+    if cmd == "mediaaudit":
+        from media_audit import command
+        await command(ctx,client,args,say)
+        return
+
 
     if getattr(ctx,"filmrepair_preserve",False) and cmd in {"index","dedupe","purgeseries","reparse","recoversizes","settitle","setyear","locktitle","unlocktitle","reparsefile","reparsefilm","parserrules","addpromo","delpromo","alias"}:
         await say("Finish or safely cancel the approved /filmrepair before changing catalogue policy or running other maintenance.")
