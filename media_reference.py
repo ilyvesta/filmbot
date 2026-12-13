@@ -1,6 +1,7 @@
 """Capture a reusable ID only for the same accessible, unprotected media.
 No reconstruction from unique IDs and no automatic deletion on lookup failure."""
 def media_id(message,uid):
+    if not isinstance(uid,str) or not uid:return None
     if not message or getattr(message,"empty",False) or getattr(message,"has_protected_content",False) or getattr(getattr(message,"chat",None),"has_protected_content",False):
         return None
     media=getattr(message,"document",None) or getattr(message,"video",None) or getattr(message,"audio",None)
@@ -18,3 +19,17 @@ async def remember(store,rec,message):
         # A cache write failure must not fail ordinary delivery.
         import logging
         logging.getLogger(__name__).warning("Media reference persistence unavailable for indexed record")
+
+
+def selectable(rec):
+    """Unknown availability is not failure; a stored ID may still permit a send."""
+    return getattr(rec,"source_state",None) not in ("missing","mismatch") or bool(getattr(rec,"tg_file_id",None))
+
+
+def configure_channel_range(channels):
+    """Pyrogram 2's old channel range excludes newer, larger Telegram IDs.
+    Extend only to the explicitly configured channel IDs within Telegram's
+    channel-shaped numeric range; Telegram still authorizes every access."""
+    from pyrogram import utils
+    newer=[int(ch) for ch in channels if -1009999999999 <= int(ch) < utils.MIN_CHANNEL_ID]
+    if newer:utils.MIN_CHANNEL_ID=min(utils.MIN_CHANNEL_ID,*newer)
