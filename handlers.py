@@ -33,7 +33,7 @@ from ui import Btn
 log = logging.getLogger("moviebot")
 HTML = ParseMode.HTML
 GROUPS = (ChatType.GROUP, ChatType.SUPERGROUP)
-ADMIN_CMDS = ["perf", "setseries", "setseriesgroup", "groupsettings", "donorsettings", "delreq", "setsummary", "purgeseries", "stats", "forcesub", "settings", "index", "indexstop", "requests", "misses", "alias", "ban",
+ADMIN_CMDS = ["mediaaudit", "perf", "setseries", "setseriesgroup", "groupsettings", "donorsettings", "delreq", "setsummary", "purgeseries", "stats", "forcesub", "settings", "index", "indexstop", "requests", "misses", "alias", "ban",
               "unban", "dedupe", "skipped", "reparse", "picks", "curated", "customize", "setwelcome", "setabout", "setimage",
               "clearimage", "setlinks", "clearlinks", "setfooter", "setpicks", "preview",
               "donor", "setdonate", "setcontact", "addpromo", "delpromo", "promos", "underscoreaudit", "digest", "setupdatechannel", "recoversizes", "images", "survey", "parserrules", "testparse", "settitle", "setyear", "locktitle", "unlocktitle", "reparsefile", "reparsefilm", "dbsize", "catalogueaudit", "duplicatepreview", "filmids", "filmrepair", "metadata"]
@@ -396,6 +396,8 @@ async def load_variants(ctx: Ctx, fid: str) -> list[FileRec]:
     ctx.variant_misses += 1
     revision = ctx.variant_cache.revision
     files = await ctx.store.film_files(fid)
+    from media_reference import selectable
+    files = [r for r in files if selectable(r)]
     files.sort(key=lambda r: ((r.ext or "").lower() not in SUB_EXTS, quality_key_of(r.res, r.src), r.size),
                reverse=True)
     if revision == ctx.variant_cache.revision:
@@ -586,6 +588,16 @@ async def on_chat_member(ctx: Ctx, client, upd) -> None:
 
 
 # ---------------------------------------------------------------- delivering files
+async def observe_source(ctx,rec,state):
+    if getattr(rec,"source_state",None)==state:return
+    try:
+        await ctx.store.mark_source(rec,state)
+        rec.source_state=state
+        ctx.variant_cache.invalidate(rec.film)
+    except Exception:
+        log.warning("Could not persist source observation; file metadata retained")
+
+
 def file_action_rows(uid):
     return [[Btn("Report a problem", f"rep:{uid}")], [Btn("Media Information", f"mi:{uid}")]]
 
@@ -627,6 +639,7 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
                 if quiet:ctx.stats.add("group_delivery_source_missing")
                 # Retain the index and try only a previously captured reusable ID.
                 log.warning("Source message missing; retained file index uid=%s", rec.uid)
+                if src and getattr(src,"empty",False):await observe_source(ctx,rec,"missing")
                 if rec.tg_file_id:
                     sent=await client.send_cached_media(chat_id,rec.tg_file_id,caption=cap,parse_mode=HTML,
                         protect_content=bool(s.get("protect",False)),reply_markup=kb(file_action_rows(rec.uid)))
@@ -637,9 +650,11 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
             source_media=getattr(src,"document",None) or getattr(src,"video",None) or getattr(src,"audio",None)
             if getattr(source_media,"file_unique_id",None)!=rec.uid:
                 log.warning("Source media identity changed; retained original record uid=%s",rec.uid)
+                await observe_source(ctx,rec,"mismatch")
                 if not quiet:await client.send_message(chat_id,"The storage reference no longer matches this file. Its record has been retained.")
                 return False
             await remember(ctx.store,rec,src)
+            await observe_source(ctx,rec,"verified")
             if getattr(src,"caption",None):
                 cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer, source_caption=src.caption)
                 if len(cap)>1024: cap=cap[:1020]+"…"
@@ -2515,10 +2530,27 @@ async def _index_messages_locked(ctx: Ctx, msgs) -> IndexSummary:
     recs: list[FileRec] = []
     films: dict[str, tuple] = {}
     notes: list[dict] = []
+    from media_reference import media_id
+    trusted=getattr(getattr(ctx,"cfg",None),"recovery_channels",frozenset())
+    recovered={}
+    if trusted:
+        refs=[]
+        for m in msgs:
+            if m.chat.id not in trusted:continue
+            media=getattr(m,"document",None) or getattr(m,"video",None) or getattr(m,"audio",None)
+            uid=getattr(media,"file_unique_id",None)
+            value=media_id(m,uid) if uid else None
+            if value:refs.append((uid,m.chat.id,m.id,value))
+        recovered=await ctx.store.rebind_recovered(refs,trusted)
+        for fid in set(recovered.values()):ctx.variant_cache.invalidate(fid)
     for m in msgs:
         if not (m.document or m.video or m.audio):
             continue
         s.seen += 1
+        original_media=m.document or m.video or m.audio
+        if m.chat.id in trusted and getattr(original_media,"file_unique_id",None) in recovered:
+            s.known += 1
+            continue
         media, _ = _media_of(m)
         if media is None:
             s.other += 1
@@ -2546,10 +2578,10 @@ async def _index_messages_locked(ctx: Ctx, msgs) -> IndexSummary:
         from media_reference import media_id
         recs.append(FileRec(media.file_unique_id, fid, m.chat.id, m.id, size, p.resolution,
                             p.source, p.languages, (fname or "")[:255], p.codec, p.group, p.tags, p.ext, caption_evidence(m.caption), tg_file_id=media_id(m,media.file_unique_id)))
-    new, known, look = await ctx.store.add_files(recs, films)
+    new, known, look = await ctx.store.add_files(recs, films, recovery_channels=trusted) if trusted else await ctx.store.add_files(recs, films)
     for fid in ({r.film for r in new} | ({r.film for r in recs} if known else set())):
         ctx.variant_cache.invalidate(fid)
-    s.added, s.known, s.lookalike = len(new), known, len(look)
+    s.added, s.known, s.lookalike = len(new), s.known + known, len(look)
     for r, kept in look:
         notes.append({"kind": "lookalike", "uid": r.uid, "name": r.name, "ch": r.ch, "mid": r.mid,
                       "size": r.size, "keep": kept})
@@ -2574,10 +2606,11 @@ async def on_channel_file(ctx: Ctx, client, m) -> None:
             if media is None:
                 return
             # Queue only metadata; never retain whole Telegram Client/Message graphs.
+            from media_reference import media_id
             payload = NS(file_name=getattr(media,"file_name",None), file_size=media.file_size,
-                         file_unique_id=media.file_unique_id, mime_type=getattr(media,"mime_type",None))
+                         file_unique_id=media.file_unique_id, file_id=media_id(m,media.file_unique_id), mime_type=getattr(media,"mime_type",None))
             msg = NS(chat=NS(id=m.chat.id),id=m.id,caption=m.caption,document=payload if m.document else None,
-                     video=payload if m.video else None,audio=None)
+                     video=payload if m.video else None,audio=payload if m.audio else None)
             ctx.catchup_high[m.chat.id] = max(ctx.catchup_high.get(m.chat.id,0),m.id)
             try:
                 ctx.auto_queue.put_nowait(msg)
@@ -3061,6 +3094,11 @@ async def on_admin_cmd(ctx: Ctx, client, m) -> None:
         return
     cmd, args = m.command[0].lower(), m.command[1:]
     say = lambda t, rows=None: m.reply_text(t, parse_mode=HTML, reply_markup=kb(rows))   # noqa: E731
+    if cmd == "mediaaudit":
+        from media_audit import command
+        await command(ctx,client,args,say)
+        return
+
 
     if getattr(ctx,"filmrepair_preserve",False) and cmd in {"index","dedupe","purgeseries","reparse","recoversizes","settitle","setyear","locktitle","unlocktitle","reparsefile","reparsefilm","parserrules","addpromo","delpromo","alias"}:
         await say("Finish or safely cancel the approved /filmrepair before changing catalogue policy or running other maintenance.")
