@@ -4028,6 +4028,9 @@ async def build_digest_draft(ctx: Ctx, since: float, until: float, mode: str = "
         if any((r.ext or "").casefold() in VIDEO_EXTS for r in await ctx.store.film_files(fid)):
             entries[fid]=by_fid[fid]
     order=choose(entries,cap,included,excluded)
+    from film_digest_control import saved_order,restore_order
+    prior=await saved_order(ctx,since) if mode=="new" else []
+    if prior:order=restore_order(order,prior,cap)
 
     others: list[dict] = []
     other_candidates = [f for f in window_films if f["fid"] not in entries]
@@ -4043,7 +4046,7 @@ async def build_digest_draft(ctx: Ctx, since: float, until: float, mode: str = "
         "min_year": min_year,
         "order": order[:cap],
         "dropped": [fid for fid in entries if fid not in order],
-        "included":included,"excluded":excluded,
+        "included":included,"excluded":excluded,"manual_order":bool(prior),
         "entries": entries,
         "others": others,
         "sel": 0,
@@ -4097,6 +4100,7 @@ def digest_preview_screen(draft: dict, s: dict) -> tuple[str, list]:
     lines.append(f"Window: {_lagos_str(draft['since'])} → now ({_lagos_str(draft['until'])} Lagos) · Year rule: <b>{yr_str}</b>")
     if edit:
         lines.append("New films are marked 🆕. Updating the post moves the cutoff to now: anything indexed after it goes in the next digest.")
+    lines.append("TMDB popularity by default; manual order is preserved.")
     lines.append("")
     posted = set(draft.get("posted") or ())
     for i, fid in enumerate(order):
@@ -4123,7 +4127,8 @@ def digest_preview_screen(draft: dict, s: dict) -> tuple[str, list]:
     for i in range(0, len(nums), 5):
         rows.append(nums[i:i + 5])
     if order:
-        rows.append([Btn("❌ Drop", "dg:drop")])
+        rows.append([Btn("⏫ Top", "dg:top"), Btn("⬆ Up", "dg:up"), Btn("⬇ Down", "dg:down"), Btn("❌ Drop", "dg:drop")])
+        rows.append([Btn("Popularity order", "dg:rank")])
     bench_n = len(draft.get("dropped") or ()) + len(draft.get("others") or ())
     rows.append([Btn(f"➕ Add / swap in ({bench_n})", "dg:bench:0"), Btn("♻️ Refresh", "dg:refresh")])
     rows.append([Btn("✅ Update the post" if edit else "✅ Send to channel", "dg:send")])
@@ -4178,7 +4183,8 @@ def digest_bench_screen(draft: dict, page: int) -> tuple[str, list]:
 
 async def digest_publish(ctx: Ctx, client, draft: dict, now=None) -> tuple[bool, str]:
     from film_digest_control import publish,rank
-    draft=dict(draft,order=rank(draft["entries"],draft["order"]))
+    if not draft.get("manual_order"):
+        draft=dict(draft,order=rank(draft["entries"],draft["order"]))
     return await publish(ctx,client,draft,_digest_send,now)
 
 async def _digest_send(ctx: Ctx, client, draft: dict) -> tuple[bool, str]:
@@ -4310,6 +4316,11 @@ async def digest_panel_cb(ctx: Ctx, client, cb, show, parts: list[str]) -> None:
             since, base = (float(last) if last is not None else latest_due_cutoff(lagos_now(), 13, 0)), None
         await cb.answer("Building the preview…")
         d = await build_digest_draft(ctx, since, now, mode, base)
+        if mode=="edit":
+            from film_digest_control import restore_order
+            prior=old["order"] if act=="refresh" and old else list(base or ())
+            d["order"]=restore_order(d["order"],prior,d["cap"])
+            d["manual_order"]=True
         d["posted"] = list(base or ())
         drafts[uid] = d
         if not d["order"]:
@@ -4414,13 +4425,27 @@ async def digest_panel_cb(ctx: Ctx, client, cb, show, parts: list[str]) -> None:
         d["sel"] = max(0, min(i, len(order) - 1)) if order else 0
         await render_preview()
         return
+    if act == "rank":
+        from film_digest_control import rank
+        from film_digest_control import remember
+        d["order"]=rank(d["entries"],order)
+        d["sel"]=0
+        d["manual_order"]=False
+        await remember(ctx,d)
+        await render_preview();return
     if act in ("top", "up", "down", "drop"):
         i = d.get("sel", 0)
         if not order or i >= len(order):
             await cb.answer()
             return
-        if act!="drop":
-            await cb.answer("Order follows TMDB popularity.");return
+        if act != "drop":
+            from film_digest_control import remember
+            target = 0 if act=="top" else max(0,i-1) if act=="up" else min(len(order)-1,i+1)
+            order.insert(target,order.pop(i))
+            d["sel"]=target
+            d["manual_order"]=True
+            await remember(ctx,d)
+            await render_preview();return
         fid=order.pop(i)
         d.setdefault("dropped",[]).insert(0,fid)
         d["sel"]=max(0,min(i,len(order)-1))
@@ -4466,7 +4491,8 @@ async def digest_panel_cb(ctx: Ctx, client, cb, show, parts: list[str]) -> None:
         d["included"]=list(dict.fromkeys(d.get("included",[])+[fid]))
         d["excluded"]=[x for x in d.get("excluded",[]) if x!=fid]
         from film_digest_control import remember,rank
-        d["order"]=rank(d["entries"],order);d["sel"]=d["order"].index(fid)
+        d["order"]=list(order) if d.get("manual_order") else rank(d["entries"],order)
+        d["sel"]=d["order"].index(fid)
         await remember(ctx,d)
         await render_preview("Added.")
         return
