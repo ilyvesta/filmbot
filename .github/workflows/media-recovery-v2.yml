@@ -1,7 +1,7 @@
 name: Media recovery v2 verified release gate
 on:
   push:
-    branches: [main, media-recovery-v2]
+    branches: [main, media-recovery-v2, digest-curation-hotfix]
     paths: ['.github/workflows/media-recovery-v2.yml']
   workflow_dispatch:
 permissions:
