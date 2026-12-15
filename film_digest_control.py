@@ -35,9 +35,20 @@ async def saved(ctx,since,now=None):
     if r.get("day")==local_now(now).date().isoformat() and r.get("since")==float(since):return r.get("included",[]),r.get("excluded",[])
     return [],[]
 
+def restore_order(ranked,prior,cap):
+    # Preserve the relative order of selected survivors; append newly eligible titles.
+    available=set(ranked)
+    first=list(dict.fromkeys(x for x in prior if x in available))
+    return (first+[x for x in ranked if x not in first])[:cap]
+
+async def saved_order(ctx,since,now=None):
+    row=await col(ctx).find_one({"_id":"draft"}) or {}
+    if row.get("day")!=local_now(now).date().isoformat() or row.get("since")!=float(since):return []
+    return row.get("manual_order",[])
+
 async def remember(ctx,d):
     if d["mode"]!="new":return
-    await col(ctx).update_one({"_id":"draft"},{"$set":{"day":local_now().date().isoformat(),"since":float(d["since"]),"included":d.get("included",[])[:30],"excluded":d.get("excluded",[])[:300]}},upsert=True)
+    await col(ctx).update_one({"_id":"draft"},{"$set":{"day":local_now().date().isoformat(),"since":float(d["since"]),"included":d.get("included",[])[:30],"excluded":d.get("excluded",[])[:300],"manual_order":list(d.get("order",[]))[:30] if d.get("manual_order") else []}},upsert=True)
 
 def choose(entries,cap,included,excluded):
     ranked=rank(entries,[x for x in entries if x not in excluded])
