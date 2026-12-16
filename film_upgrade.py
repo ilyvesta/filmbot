@@ -8,6 +8,7 @@ from index import film_id
 from normalize import normalize
 from parse import caption_evidence, parse_best, is_junk, SUB_EXTS
 from film_rules import clean_rules, stored_rules
+from identity_routing import resolve_parsed_identity
 from ui import Btn
 
 
@@ -223,9 +224,7 @@ async def admin_command(ctx, client, m, cmd, args, say):
             p = parse_best(name, caption, promos=cfg.get('custom_promos',[]), rules=cfg.get('parser_rules'))
             if is_junk(p.title) or not normalize(p.title) or (p.kind == 'series' and not cfg.get('index_series')):
                 continue
-            key = film_id(normalize(p.title),p.year)
-            fid = ctx.title_routes.get(key,key)
-            title, year = ctx.title_locks.get(fid,(p.title,p.year))
+            fid, title, year = await resolve_parsed_identity(ctx, p.title, p.year)
             rec = replace(old,film=fid,name=name[:255],res=p.resolution,src=p.source,langs=p.languages,codec=p.codec,grp=p.group,tags=p.tags,ext=p.ext or old.ext,caption=caption)
             if rec != old:
                 if rec.film != old.film and await ctx.store.existing_lookalike(rec):
@@ -406,9 +405,7 @@ async def reparse_promo(ctx, raw, say):
                     if old.film in ctx.title_locks: locked+=1; continue
                     p=parse_best(old.name,old.caption,promos=cfg.get("custom_promos",[]),rules=cfg.get("parser_rules"))
                     if is_junk(p.title) or not normalize(p.title) or (p.kind=="series" and not cfg.get("index_series")): continue
-                    key=film_id(normalize(p.title),p.year)
-                    fid=ctx.title_routes.get(key,key)
-                    title,year=ctx.title_locks.get(fid,(p.title,p.year))
+                    fid,title,year = await resolve_parsed_identity(ctx, p.title, p.year)
                     rec=replace(old,film=fid,res=p.resolution,src=p.source,langs=p.languages,codec=p.codec,grp=p.group,tags=p.tags,ext=p.ext or old.ext)
                     if rec==old: continue
                     if fid!=old.film and await ctx.store.existing_lookalike(rec): conflicts+=1; continue
