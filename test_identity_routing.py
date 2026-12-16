@@ -1,0 +1,83 @@
+import unittest
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+from identity_routing import final_target, resolve_parsed_identity
+from index import film_id
+from normalize import normalize
+from parse import parse_filename
+
+def ident(title, year):
+    return film_id(normalize(title), year)
+
+class IdentityRoutingTests(unittest.IsolatedAsyncioTestCase):
+    def ctx(self, links, rows=None, locks=None, manual=None):
+        rows = rows or {}
+        return SimpleNamespace(title_routes=manual or {}, title_locks=locks or {},
+            retired_index_links=links, store=SimpleNamespace(get_film=AsyncMock(side_effect=rows.get)))
+
+    async def test_recreated_source_routes_to_canonical_title(self):
+        source=ident("The Godfather Part 3",1990)
+        target=ident("The Godfather Part III",1990)
+        ctx=self.ctx({source:target},{source:{"title":"The Godfather Part 3","year":1990,"n":3},
+            target:{"title":"The Godfather Part III","year":1990,"n":59}})
+        self.assertEqual(await resolve_parsed_identity(ctx,"The Godfather Part 3",1990),
+                         (target,"The Godfather Part III",1990))
+        ctx.store.get_film.assert_awaited_once_with(target)
+
+    async def test_chained_redirect(self):
+        source=ident("Harry Potter 4",2005)
+        target=ident("Harry Potter and the Goblet of Fire",2005)
+        ctx=self.ctx({source:"aaaaaaaaaa","aaaaaaaaaa":target},
+            {target:{"title":"Harry Potter and the Goblet of Fire","year":2005,"n":57}})
+        self.assertEqual(await resolve_parsed_identity(ctx,"Harry Potter 4",2005),
+                         (target,"Harry Potter and the Goblet of Fire",2005))
+
+    async def test_missing_or_empty_destination_does_not_create_it(self):
+        source=ident("Film Alias",2000)
+        for rows in ({},{"aaaaaaaaaa":{"title":"Film","year":2000,"n":0}}):
+            ctx=self.ctx({source:"aaaaaaaaaa"},rows)
+            self.assertEqual(await resolve_parsed_identity(ctx,"Film Alias",2000),(source,"Film Alias",2000))
+
+    async def test_manual_lock_wins(self):
+        source=ident("Film Alias",2000)
+        ctx=self.ctx({source:"aaaaaaaaaa"},locks={source:("Manual Film",2001)})
+        self.assertEqual(await resolve_parsed_identity(ctx,"Film Alias",2000),(source,"Manual Film",2001))
+        ctx.store.get_film.assert_not_awaited()
+
+    async def test_new_identity_no_database_lookup(self):
+        ctx=self.ctx({})
+        self.assertEqual(await resolve_parsed_identity(ctx,"Ordinary Film",2000),
+                         (ident("Ordinary Film",2000),"Ordinary Film",2000))
+        ctx.store.get_film.assert_not_awaited()
+
+    def test_cycles_null_and_bound(self):
+        self.assertIsNone(final_target("a",{"a":"b","b":"a"},{},{}))
+        self.assertIsNone(final_target("a",{"a":None},{},{}))
+        self.assertIsNone(final_target("0",{str(i):str(i+1) for i in range(35)},{},{}))
+
+class AuditedPromoTests(unittest.TestCase):
+    def test_observed_filenames(self):
+        for raw,title,year in [
+            ("@MM_New Sivaji (2007) Tamil HDRIp x264 900MB.mkv","Sivaji",2007),
+            ("@MM_New-Njan Prakashan [2018] Malayalam DVDRip- x264.mkv","Njan Prakashan",2018),
+            ("@MM_Links Ulta (2019) Malayalam HQ WEB DL 570p HD.mkv","Ulta",2019),
+            ("@MM_OLD  Runway (2004) Malayalam 720p WEBRip.mp4","Runway",2004),
+            ("E4E Ratatouille _2007 BlueRay-Rip.mkv","Ratatouille",2007),
+            ("E4E_Don_2_2011_Hindi_720p.mkv","Don 2",2011),
+            ("αнмα∂ ғαιвεяs.Lion (2016) 720p BluRay.mkv","Lion",2016),
+        ]:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+
+    def test_unrelated_words_preserved(self):
+        for raw,title in [
+            ("New World 2013 720p.mkv","New World"),
+            ("MM 2010 720p.mkv","MM"),
+            ("The E4E Story 2015 720p.mkv","The E4E Story"),
+        ]:
+            with self.subTest(raw=raw):
+                self.assertEqual(normalize(parse_filename(raw).title),normalize(title))
+
+if __name__ == "__main__":
+    unittest.main()
