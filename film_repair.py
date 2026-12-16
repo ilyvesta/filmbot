@@ -156,6 +156,7 @@ async def load_redirects(ctx):
     if len(rows)>MAX_GROUPS:
         raise ValueError("Too many FilmBot redirects; review before startup")
     ctx.index.load_redirects(rows)
+    ctx.retired_index_links = dict(rows)
     pending=await ctx.store.db.settings.find_one({"_id":STATE},{"status":1})
     ctx.filmrepair_preserve=bool(pending and pending.get("status") in ("applying","paused"))
 
@@ -517,6 +518,9 @@ async def retire(ctx, group):
         archive=await db.settings.find_one({"_id":archive_id})
         if archive and archive.get("target"):
             ctx.index.add_redirect(source,archive["target"])
+            if not hasattr(ctx, "retired_index_links"):
+                ctx.retired_index_links = {}
+            ctx.retired_index_links[source] = archive["target"]
         ctx.variant_cache.invalidate(source)
 
 def summary(plan):
