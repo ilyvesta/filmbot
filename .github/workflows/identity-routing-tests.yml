@@ -1,0 +1,21 @@
+name: Film identity routing regression
+on:
+  push:
+    branches: [fix/permanent-film-identity-routing]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m py_compile identity_routing.py film_repair.py film_upgrade.py handlers.py parse.py
+      - run: python -m unittest discover -v -p 'test_*.py'

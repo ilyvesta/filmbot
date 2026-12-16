@@ -213,10 +213,21 @@ def strip_custom_promos(value: str, promos=()) -> str:
 
 # Observed uploader handles, matched only with an explicit @ and delimiter.
 # Never strip a bare title word or an unregistered underscore handle.
-_AUDITED_HANDLE = re.compile(r"(?i)^[\s_]*@(?:HEVC_Moviesz|CU_ALL|mobile_mm|ASIAN_KING|PkOne|mkv[ _.-]+blasters|mfmixsouth|mfmixdub|MCArchives|Flickpix|moviegallery|WMR|CC|CK|IM)(?=[ ._\-:|])[\s._\-:|]+")
+_AUDITED_HANDLE = re.compile(r"(?i)^[\s_]*@(?:HEVC_Moviesz|CU_ALL|mobile_mm|MM_New|MM_Links|MM_Old|ASIAN_KING|PkOne|mkv[ _.-]+blasters|mfmixsouth|mfmixdub|MCArchives|Flickpix|moviegallery|WMR|CC|CK|IM)(?=[ ._\-:|])[\s._\-:|]+")
+
+# Confirmed historical uploader labels, anchored at the beginning only.
+_AUDITED_LABEL = re.compile(r"(?i)^[\s_]*(?:E4E|αнмα∂[ ._-]+ғαιвεяs)(?=[ ._\-:|])[\s._\-:|]+")
+
+def strip_audited_prefix(name: str) -> str:
+    for _ in range(4):
+        cleaned = _AUDITED_LABEL.sub("", _AUDITED_HANDLE.sub("", name))
+        if cleaned == name:
+            break
+        name = cleaned
+    return name
 
 def _strip_promo(name: str, promos=()) -> str:
-    name = _AUDITED_HANDLE.sub("", name)
+    name = strip_audited_prefix(name)
     if promos:
         name = strip_custom_promos(name, promos)
     for _ in range(4):

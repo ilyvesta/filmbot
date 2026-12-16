@@ -2531,6 +2531,7 @@ async def _index_messages_locked(ctx: Ctx, msgs) -> IndexSummary:
     films: dict[str, tuple] = {}
     notes: list[dict] = []
     from media_reference import media_id
+    from identity_routing import resolve_parsed_identity
     trusted=getattr(getattr(ctx,"cfg",None),"recovery_channels",frozenset())
     recovered={}
     if trusted:
@@ -2568,12 +2569,7 @@ async def _index_messages_locked(ctx: Ctx, msgs) -> IndexSummary:
             notes.append({"kind": "series", "uid": media.file_unique_id, "name": fname or p.raw,
                           "ch": m.chat.id, "mid": m.id, "size": size})
             continue
-        key = film_id(normalize(p.title), p.year)
-        fid = ctx.title_routes.get(key, key)
-        if fid in ctx.title_locks:
-            title, year = ctx.title_locks[fid]
-        else:
-            title, year = p.title, p.year
+        fid, title, year = await resolve_parsed_identity(ctx, p.title, p.year)
         films[fid] = (title, year)
         from media_reference import media_id
         recs.append(FileRec(media.file_unique_id, fid, m.chat.id, m.id, size, p.resolution,
@@ -2978,8 +2974,8 @@ async def _reparse_cmd(ctx: Ctx, client, m, args: list[str], say) -> None:
                     elif parsed.kind == "series":
                         series += 1
                     else:
-                        key = film_id(normalize(parsed.title), parsed.year)
-                        fid = ctx.title_routes.get(key, key)
+                        from identity_routing import resolve_parsed_identity
+                        fid, title, year = await resolve_parsed_identity(ctx, parsed.title, parsed.year)
                         rec = FileRec(media.file_unique_id, fid, msg.chat.id, msg.id, media.file_size or row.get("z", 0),
                                       parsed.resolution, parsed.source, parsed.languages, raw[:255], parsed.codec,
                                       parsed.group, parsed.tags, parsed.ext or ext, caption_evidence(getattr(msg,"caption",None)))
@@ -2994,7 +2990,6 @@ async def _reparse_cmd(ctx: Ctx, client, m, args: list[str], say) -> None:
                             if len(examples) < 8:
                                 examples.append(f"• <code>{escape(raw[:75])}</code> → <b>{escape(parsed.title)}</b>{f' ({parsed.year})' if parsed.year else ''}")
                             if not dry:
-                                title, year = ctx.title_locks.get(rec.film, (parsed.title, parsed.year))
                                 await ctx.store.reparse_file(rec, title, year)
                                 if await ctx.store.get_file(rec.uid):
                                     await ctx.store.clear_skips([rec.uid])
@@ -3030,7 +3025,8 @@ async def _reparse_cmd(ctx: Ctx, client, m, args: list[str], say) -> None:
                         series_notes.append({"kind": "series", "uid": old.uid, "name": old.name or parsed.raw,
                                              "ch": old.ch, "mid": old.mid, "size": old.size})
                         continue
-                    fid = ctx.title_routes.get(film_id(normalize(parsed.title), parsed.year), film_id(normalize(parsed.title), parsed.year))
+                    from identity_routing import resolve_parsed_identity
+                    fid, title, year = await resolve_parsed_identity(ctx, parsed.title, parsed.year)
                     rec = FileRec(old.uid, fid, old.ch, old.mid, old.size, parsed.resolution,
                                   parsed.source, parsed.languages, (old.name or "")[:255], parsed.codec,
                                   parsed.group, parsed.tags, parsed.ext or old.ext, old.caption)
@@ -3043,7 +3039,7 @@ async def _reparse_cmd(ctx: Ctx, client, m, args: list[str], say) -> None:
                         changed += 1
                         pending.append(rec)
                         if not dry:
-                            film_meta[rec.film] = ctx.title_locks.get(rec.film, (parsed.title, parsed.year))
+                            film_meta[rec.film] = (title, year)
                         if len(examples) < 8:
                             examples.append(f"• <code>{escape((old.name or '')[:75])}</code> → <b>{escape(parsed.title)}</b>{f' ({parsed.year})' if parsed.year else ''}")
                 if not dry:
