@@ -19,7 +19,7 @@ from collections import defaultdict
 from normalize import normalize
 from index import film_id
 from parse import (_AUDITED_HANDLE, _TECH_TITLE, parse_filename, parse_best,
-                   strip_custom_promos, is_junk, VIDEO_EXTS, SUB_EXTS, caption_evidence)
+                   strip_custom_promos, is_junk, VIDEO_EXTS, SUB_EXTS, caption_evidence, strip_audited_prefix)
 from store import FileRec, _doc
 from film_identity import read_manifest, source_digest, verified_source, MAX_SOURCE_FILES
 
@@ -79,7 +79,7 @@ def same_identity(doc, title, year):
     return bool(doc and normalize(doc.get("t")) == normalize(title) and doc.get("y") == year)
 
 def clean_known_title(title, promos):
-    result = _AUDITED_HANDLE.sub("", title or "")
+    result = strip_audited_prefix(title or "")
     return strip_custom_promos(result, promos)
 
 def proposed_move(source, doc, cfg, mapping=None):
