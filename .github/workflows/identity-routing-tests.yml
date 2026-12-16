@@ -10,7 +10,7 @@ permissions:
 jobs:
   regression:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,4 +18,4 @@ jobs:
           python-version: '3.12'
       - run: pip install -r requirements.txt
       - run: python -m py_compile identity_routing.py film_repair.py film_upgrade.py handlers.py parse.py
-      - run: python -m unittest -v test_identity_routing
+      - run: python -m unittest discover -v -p 'test_*.py'
