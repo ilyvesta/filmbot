@@ -70,6 +70,21 @@ class AuditedPromoTests(unittest.TestCase):
                 p=parse_filename(raw)
                 self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
 
+    def test_new_recovery_uploader_variants(self):
+        for raw,title,year in [
+            ("@E4E_Rockers New Police Story 2004 Hindi Dual Audios BRRip.mkv","New Police Story",2004),
+            ("@CC_All.Thiruvilayadal.Aarambam.2006.Tamil.HDRip.x264.400MB.mkv","Thiruvilayadal Aarambam",2006),
+            ("@CC_All.Padikkathavan.2009.Tamil.HDRip.720p.x264.mkv","Padikkathavan",2009),
+            ("@MM_Linkz Pretham 2 (2018) Malayalam HQ DVDRip V2.mkv","Pretham 2",2018),
+            ("@Mm_Linkz Miss India (2020) Tamil WEB-DL 1080p x265.mkv","Miss India",2020),
+            ("@Tamil_LinkzZ Udhayam NH4 (2013) Proper Tamil Itunes HDRip.mkv","Udhayam NH4",2013),
+            ("@telugu_moviez_BELL_BOTTOM_2020_Telugu_Org_Vers_HDRip_720p_HEVC.mkv","Bell Bottom",2020),
+            ("@TROLLDCOMPANY_Fifty_Shades_of_Grey_.mkv.mkv","Fifty Shades of Grey",None),
+        ]:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+
     def test_unrelated_words_preserved(self):
         for raw,title in [
             ("New World 2013 720p.mkv","New World"),
