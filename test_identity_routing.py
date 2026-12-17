@@ -97,10 +97,30 @@ class AuditedPromoTests(unittest.TestCase):
                 p=parse_filename(raw)
                 self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
 
+    def test_stacked_and_distinctive_recovery_labels(self):
+        for raw,title,year in [
+            ("@x265_E4E_Deadpool_2__2018_720p.mkv","Deadpool 2",2018),
+            ("@x265_E4E_The_Equalizer_2014_720p.mkv","The Equalizer",2014),
+            ("@x265_E4E_Ee_Ma_Yau__2018__Malayalam.mkv","Ee Ma Yau",2018),
+            ("CK_Moviez Searching.2018.1080p.HC.HDRip.mp4","Searching",2018),
+            ("CK_™_June_2019_Malayalam_720p.mkv","June",2019),
+            ("CC_All.Barsaat.2005.Hindi.YTB.mp4","Barsaat",2005),
+            ("CC_ALL_MOVIES2 lakshyam 2006 Tamil Movie.mkv","Lakshyam",2006),
+            ("HEVC_Moviesz Gully Boy 2019 Hindi 1080p.mkv","Gully Boy",2019),
+            ("mfmixdub_tube_2003.mp4","Tube",2003),
+        ]:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+
     def test_unrelated_words_preserved(self):
         for raw,title in [
             ("New World 2013 720p.mkv","New World"),
             ("MM 2010 720p.mkv","MM"),
+            ("CC Story 2010 720p.mkv","CC Story"),
+            ("CK Story 2010 720p.mkv","CK Story"),
+            ("WMR Story 2010 720p.mkv","WMR Story"),
+            ("@x265_Unknown_Title_2010.mkv","x265 Unknown Title"),
             ("The E4E Story 2015 720p.mkv","The E4E Story"),
         ]:
             with self.subTest(raw=raw):
