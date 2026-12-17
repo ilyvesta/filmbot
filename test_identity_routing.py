@@ -85,6 +85,18 @@ class AuditedPromoTests(unittest.TestCase):
                 p=parse_filename(raw)
                 self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
 
+    def test_bare_observed_uploader_labels(self):
+        for raw,title,year in [
+            ("Tamil_LinkZz Fight Club (1999) English 720p HEVC.mkv","Fight Club",1999),
+            ("Tamil_LinkZz_Mathu_Vadalara_2019_Telugu_720p_X265_HEVC_Esubs.mkv","Mathu Vadalara",2019),
+            ("MM_New_Geostorm__2017_720p_Proper.mkv","Geostorm",2017),
+            ("MM_New - Happy Death Day _2017_ English HD.mkv","Happy Death Day",2017),
+            ("MM_Linkz Eelam (2019) Malayalam HDRip.mkv","Eelam",2019),
+        ]:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+
     def test_unrelated_words_preserved(self):
         for raw,title in [
             ("New World 2013 720p.mkv","New World"),
