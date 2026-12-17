@@ -216,7 +216,7 @@ def strip_custom_promos(value: str, promos=()) -> str:
 _AUDITED_HANDLE = re.compile(r"(?i)^[\s_]*@(?:HEVC_Moviesz|CU_ALL|mobile_mm|MM_New|MM_Links|MM_Linkz|MM_Old|E4E_Rockers|CC_All|TROLLDCOMPANY|Tamil_LinkzZ|telugu_moviez|ASIAN_KING|PkOne|mkv[ _.-]+blasters|mfmixsouth|mfmixdub|MCArchives|Flickpix|moviegallery|WMR|CC|CK|IM)(?=[ ._\-:|])[\s._\-:|]+")
 
 # Confirmed historical uploader labels, anchored at the beginning only.
-_AUDITED_LABEL = re.compile(r"(?i)^[\s_]*(?:E4E|αнмα∂[ ._-]+ғαιвεяs)(?=[ ._\-:|])[\s._\-:|]+")
+_AUDITED_LABEL = re.compile(r"(?i)^[\s_]*(?:E4E[ ._-]+Rockers|E4E|αнмα∂[ ._-]+ғαιвεяs|MM[ ._-]+(?:New|Links|Linkz|Old)|Tamil[ ._-]+LinkzZ|telugu[ ._-]+moviez|TROLLDCOMPANY)(?=[ ._\-:|])[\s._\-:|]+")
 
 def strip_audited_prefix(name: str) -> str:
     for _ in range(4):
