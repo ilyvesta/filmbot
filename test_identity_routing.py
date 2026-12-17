@@ -70,10 +70,57 @@ class AuditedPromoTests(unittest.TestCase):
                 p=parse_filename(raw)
                 self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
 
+    def test_new_recovery_uploader_variants(self):
+        for raw,title,year in [
+            ("@E4E_Rockers New Police Story 2004 Hindi Dual Audios BRRip.mkv","New Police Story",2004),
+            ("@CC_All.Thiruvilayadal.Aarambam.2006.Tamil.HDRip.x264.400MB.mkv","Thiruvilayadal Aarambam",2006),
+            ("@CC_All.Padikkathavan.2009.Tamil.HDRip.720p.x264.mkv","Padikkathavan",2009),
+            ("@MM_Linkz Pretham 2 (2018) Malayalam HQ DVDRip V2.mkv","Pretham 2",2018),
+            ("@Mm_Linkz Miss India (2020) Tamil WEB-DL 1080p x265.mkv","Miss India",2020),
+            ("@Tamil_LinkzZ Udhayam NH4 (2013) Proper Tamil Itunes HDRip.mkv","Udhayam NH4",2013),
+            ("@telugu_moviez_BELL_BOTTOM_2020_Telugu_Org_Vers_HDRip_720p_HEVC.mkv","Bell Bottom",2020),
+            ("@TROLLDCOMPANY_Fifty_Shades_of_Grey_.mkv.mkv","Fifty Shades of Grey",None),
+        ]:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+
+    def test_bare_observed_uploader_labels(self):
+        for raw,title,year in [
+            ("Tamil_LinkZz Fight Club (1999) English 720p HEVC.mkv","Fight Club",1999),
+            ("Tamil_LinkZz_Mathu_Vadalara_2019_Telugu_720p_X265_HEVC_Esubs.mkv","Mathu Vadalara",2019),
+            ("MM_New_Geostorm__2017_720p_Proper.mkv","Geostorm",2017),
+            ("MM_New - Happy Death Day _2017_ English HD.mkv","Happy Death Day",2017),
+            ("MM_Linkz Eelam (2019) Malayalam HDRip.mkv","Eelam",2019),
+        ]:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+
+    def test_stacked_and_distinctive_recovery_labels(self):
+        for raw,title,year in [
+            ("@x265_E4E_Deadpool_2__2018_720p.mkv","Deadpool 2",2018),
+            ("@x265_E4E_The_Equalizer_2014_720p.mkv","The Equalizer",2014),
+            ("@x265_E4E_Ee_Ma_Yau__2018__Malayalam.mkv","Ee Ma Yau",2018),
+            ("CK_Moviez Searching.2018.1080p.HC.HDRip.mp4","Searching",2018),
+            ("CK_™_June_2019_Malayalam_720p.mkv","June",2019),
+            ("CC_All.Barsaat.2005.Hindi.YTB.mp4","Barsaat",2005),
+            ("CC_ALL_MOVIES2 lakshyam 2006 Tamil Movie.mkv","Lakshyam",2006),
+            ("HEVC_Moviesz Gully Boy 2019 Hindi 1080p.mkv","Gully Boy",2019),
+            ("mfmixdub_tube_2003.mp4","Tube",2003),
+        ]:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+
     def test_unrelated_words_preserved(self):
         for raw,title in [
             ("New World 2013 720p.mkv","New World"),
             ("MM 2010 720p.mkv","MM"),
+            ("CC Story 2010 720p.mkv","CC Story"),
+            ("CK Story 2010 720p.mkv","CK Story"),
+            ("WMR Story 2010 720p.mkv","WMR Story"),
+            ("@x265_Unknown_Title_2010.mkv","x265 Unknown Title"),
             ("The E4E Story 2015 720p.mkv","The E4E Story"),
         ]:
             with self.subTest(raw=raw):
