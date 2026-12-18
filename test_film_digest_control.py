@@ -165,3 +165,15 @@ class FilmDigestTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("18 December 2026",await upcoming_notice(ctx,"Raygun",now(day=18)))
             check.return_value={"movies":[dict(row,available=True)]}
             self.assertIsNone(await upcoming_notice(ctx,"Raygun",now(day=18)))
+
+    async def test_two_language_titles_prove_presence_without_selecting_id(self):
+        from index import film_id
+        from film_release_schedule import reconcile
+        from unittest.mock import patch
+        a,b=film_id("proxies",2026),film_id("en nombre de otro",2026)
+        row={"tmdb":42,"title":"Proxies","original_title":"En nombre de otro","premiere":"2026-12-11"}
+        store=N(get_films_by_ids=AsyncMock(return_value={a:{"title":"Proxies","year":2026},b:{"title":"En Nombre De Otro","year":2026}}),film_files=AsyncMock(return_value=[N(ext="MKV")]))
+        with patch("movie_cards.MovieCards",return_value=N(rows={},get=lambda *a:None)):
+            await reconcile(store,{"movies":[row]})
+        self.assertTrue(row["available"])
+        self.assertIsNone(row["fid"])

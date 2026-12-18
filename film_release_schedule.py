@@ -127,9 +127,12 @@ async def reconcile(store,data):
                 matched.append(fid)
             elif day and doc["year"]==day.year and normalize(doc["title"]) in titles:
                 matched.append(fid)
-        if len(matched)!=1:continue
-        fid=matched[0];row["fid"]=fid
-        row["available"]=any((f.ext or "").casefold() in VIDEO_EXTS for f in await store.film_files(fid))
+        # Two exact language/title variants can coexist locally. Do not assign
+        # a canonical ID in that case, but either verified video proves presence.
+        if len(matched)==1:row["fid"]=matched[0]
+        for fid in matched:
+            if any((f.ext or "").casefold() in VIDEO_EXTS for f in await store.film_files(fid)):
+                row["available"]=True;break
     return data
 
 def upcoming_match(data,query,now=None):
@@ -143,10 +146,17 @@ def upcoming_match(data,query,now=None):
     title,year=(m.group(1),int(m.group(2))) if m else (text,None)
     if not title:return None
     matches={}
+    compact=title.replace(" ","")
+    def equivalent(name):
+        if name==compact:return True
+        # Common single duplicated-letter typo, only in sufficiently long titles.
+        if min(len(name),len(compact))<6 or abs(len(name)-len(compact))!=1:return False
+        longer,shorter=sorted((name,compact),key=len,reverse=True)
+        return any(longer[i]==longer[i-1] and longer[:i]+longer[i+1:]==shorter for i in range(1,len(longer)))
     for row in data.get("movies",[]):
         names={normalize(row.get(k)).replace(" ","") for k in ("title","original_title")}
         day=day_value(row.get("premiere"))
-        if title.replace(" ","") in names and (year is None or (day and day.year==year)):
+        if any(equivalent(name) for name in names) and (year is None or (day and day.year==year)):
             matches[row["tmdb"]]=row
     if len(matches)!=1:return None
     row=next(iter(matches.values()))
