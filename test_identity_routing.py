@@ -160,5 +160,38 @@ class RecoveryPrefixRegressionTests(unittest.TestCase):
                           ("The Cinema Beacon 2020 720p.mkv","The Cinema Beacon"),("@Random_Handle_Example_2019_720p.mkv","Random Handle Example")]:
             self.assertEqual(normalize(parse_filename(raw).title),normalize(title))
 
+class WiderParsingAuditTests(unittest.TestCase):
+    def test_live_prefix_regressions(self):
+        examples=[
+            ("@I_M_D_B The.Princess.Switch.2018.480p.WEB-DL.PerDub.mkv","The Princess Switch",2018),
+            ("Channel @I_M_D_B The.Fall.2006.720p.BluRay.Persian.Dubbed.mkv","The Fall",2006),
+            ("@MJ_Linkz_The_Avengers_2012_BDRip_Tamil_+_Telugu_x264_450MB.mkv","The Avengers",2012),
+            ("@MC_4U Manam.2014.TamilDubbed.HDRip.mkv","Manam",2014),
+            ("|@CC_Links.The.New.Janitor.1914.360p.Short.Film.mp4","The New Janitor",1914),
+            ("@FBM_x265.The.Equalizer.2.2018.720p.BluRay.HEVC.mkv","The Equalizer 2",2018),
+            ("@Mallu_Movies_The Matrix _1999_720p 5.1 BRRiP x264.mkv","The Matrix",1999),
+            ("@Irfan_Ali_786_Filmy4Cab_com_Saani_Kaayidham_2022_New_South_Unofficial.mkv","Saani Kaayidham",2022),
+            ("@Team_HDT - Baasha (1995) Tamil 360p HDTV - 770MB.mkv","Baasha",1995),
+            ("@CC_New.The.Death.Of.Superman.2018.720p.BluRay.x264.YIFY.mp4","The Death Of Superman",2018),
+            ("Telegram @chuksmediaofficial for more\nMortal_Kombat_2021_.mp4","Mortal Kombat",2021),
+            ("[HK] Join @ғanѕzz\n.\n.\n.The Legend Of Drunken Master (1994).mp4","The Legend Of Drunken Master",1994),
+            ("Tg @MoviesHuntHD The Hobbit 2012 Dual.mkv","The Hobbit",2012),
+            ("The Hunger Games Mockingjay Part 2 2015720p.mkv","The Hunger Games Mockingjay Part 2",2015),
+            ("Spider Man Into the Spider Verse 2018BDRip.mkv","Spider Man Into the Spider Verse",2018),
+            ("The Lord of the Rings The Two Towers 2002Extended.mkv","The Lord of the Rings The Two Towers",2002),
+        ]
+        for raw,title,year in examples:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+
+    def test_guard_against_false_identity_or_series(self):
+        from parse import is_junk
+        p=parse_filename("@I_M_D_B Are.You.Human.Too.E27-E28.540p.HDTV.PerSub.mkv")
+        self.assertEqual((p.kind,p.title,p.episode),("series","Are You Human Too",27))
+        self.assertTrue(is_junk(parse_filename("Video 2026-10-18 16-59-05.mp4").title))
+        for raw,title in [("Channel Island 2020 720p.mkv","Channel Island"),("New World 2013 720p.mkv","New World"),("Mallu Movies 2010 HDRip.mkv","Mallu Movies"),("I Am 2010 720p.mkv","I Am"),("2012 2009 720p.mkv","2012")]:
+            self.assertEqual(normalize(parse_filename(raw).title),normalize(title))
+
 if __name__ == "__main__":
     unittest.main()
