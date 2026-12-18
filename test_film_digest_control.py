@@ -161,6 +161,7 @@ class FilmDigestTests(unittest.IsolatedAsyncioTestCase):
         row={"tmdb":42,"title":"Ray Gunn","premiere":"2026-12-02",
              "events":[{"date":"2026-12-18","kind":"digital","region":"US"}]}
         ctx=N(store=N())
+        row["available"]=False
         with patch("film_digest_control.snapshot",AsyncMock(return_value={"movies":[row]})),patch("film_release_schedule.reconcile",AsyncMock(return_value={"movies":[row]})) as check:
             self.assertIn("18 December 2026",await upcoming_notice(ctx,"Raygun",now(day=18)))
             check.return_value={"movies":[dict(row,available=True)]}
