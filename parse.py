@@ -213,14 +213,25 @@ def strip_custom_promos(value: str, promos=()) -> str:
 
 # Observed uploader handles, matched only with an explicit @ and delimiter.
 # Never strip a bare title word or an unregistered underscore handle.
-_AUDITED_HANDLE = re.compile(r"(?i)^[\s_]*@(?:HEVC_Moviesz|CU_ALL|mobile_mm|MM_New|MM_Links|MM_Linkz|MM_Old|x265_E4E|E4E_Rockers|CC_All|TROLLDCOMPANY|Tamil_LinkzZ|telugu_moviez|ASIAN_KING|PkOne|mkv[ _.-]+blasters|mfmixsouth|mfmixdub|MCArchives|Flickpix|moviegallery|WMR|CC|CK|IM)(?=[ ._\-:|])[\s._\-:|]+")
+_AUDITED_HANDLE = re.compile(r"(?i)^[\s_]*@(?:BM[ ._-]+Links|Cinema[ ._-]+Beacon|FBM[ ._-]+(?:Tamil|Telugu|Malayalam|Kannada|Hindi)|CC[ ._-]+X265|Tamilrockers[ ._-]+TG|Mc[ ._-]+South|Tamil[ ._-]+Moviesu|R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]+G|RARBG|HEVC_Moviesz|CU_ALL|mobile_mm|MM_New|MM_Links|MM_Linkz|MM_Old|x265_E4E|E4E_Rockers|CC_All|TROLLDCOMPANY|Tamil_LinkzZ|telugu_moviez|ASIAN_KING|PkOne|mkv[ _.-]+blasters|mfmixsouth|mfmixdub|MCArchives|Flickpix|moviegallery|WMR|CC|CK|IM)(?=[ ._\-:|])[\s._\-:|]+")
 
 # Confirmed historical uploader labels, anchored at the beginning only.
-_AUDITED_LABEL = re.compile(r"(?i)^[\s_]*(?:E4E[ ._-]+Rockers|E4E|αнмα∂[ ._-]+ғαιвεяs|MM[ ._-]+(?:New|Links|Linkz|Old)|Tamil[ ._-]+LinkzZ|telugu[ ._-]+moviez|TROLLDCOMPANY|CK[ ._-]+(?:Moviez|™)|CC[ ._-]+ALL[ ._-]+MOVIES2|CC[ ._-]+ALL|HEVC[ ._-]+Moviesz|mfmixdub|mfmixsouth)(?=[ ._\-:|])[\s._\-:|]+")
+_AUDITED_LABEL = re.compile(r"(?i)^[\s_]*(?:BM[ ._-]+Links|Cinema[ ._-]+Beacon|Tamilrockers[ ._-]+TG|Mc[ ._-]+South|Tamil[ ._-]+Moviesu|R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]+G|E4E[ ._-]+Rockers|E4E|αнмα∂[ ._-]+ғαιвεяs|MM[ ._-]+(?:New|Links|Linkz|Old)|Tamil[ ._-]+LinkzZ|telugu[ ._-]+moviez|TROLLDCOMPANY|CK[ ._-]+(?:Moviez|™)|CC[ ._-]+ALL[ ._-]+MOVIES2|CC[ ._-]+ALL|HEVC[ ._-]+Moviesz|mfmixdub|mfmixsouth)(?=[ ._\-:|])[\s._\-:|]+")
+
+# A language by itself is only a prefix when explicitly tagged with @ and
+# followed by a filename with release evidence; bare titles such as Tamil Padam
+# or Hindi Medium must never be changed.
+_LANGUAGE_HANDLE = re.compile(r"(?i)^\s*@(Tamil|Telugu|Malayalam|Kannada|Hindi)(?=[ ._\-:|])[ ._\-:|]+")
+_RELEASE_CUE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:19\d{2}|20\d{2}|\d{3,4}p|4k|x26[45]|h26[45]|hevc|bluray|hdrip|dvdrip|web[ ._-]?(?:dl|rip)|s\d{1,2}e\d{1,3})(?![A-Za-z0-9])")
+_RARBG_SUFFIX = re.compile(r"(?i)(?<![A-Za-z0-9])R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]+G(?=\s*[\])}]?\s*$)")
+_GLUED_RELEASE_YEAR = re.compile(r"(?i)(?<![A-Za-z0-9])((?:19|20)\d{2})(Tamil|Telugu|Malayalam|Kannada|Hindi)(?=[ ._-]+(?:\d{3,4}p|x26[45]|h26[45]|hevc|hdrip|dvdrip|bluray|web[ ._-]?(?:dl|rip))(?![A-Za-z0-9]))")
 
 def strip_audited_prefix(name: str) -> str:
     for _ in range(4):
         cleaned = _AUDITED_LABEL.sub("", _AUDITED_HANDLE.sub("", name))
+        m = _LANGUAGE_HANDLE.match(cleaned)
+        if m and _RELEASE_CUE.search(cleaned[m.end():]):
+            cleaned = cleaned[m.end():]
         if cleaned == name:
             break
         name = cleaned
@@ -340,6 +351,11 @@ def _parse(raw: str, name: str, rules=None) -> Parsed:
     m = _EXT.search(name)
     if m and m.group(1).lower() in _STRIP_EXTS:
         ext, name = m.group(1).upper(), name[:m.start()]
+    # Preserve a split release-group spelling only in a technical suffix.
+    group_match = _RARBG_SUFFIX.search(name)
+    if group_match and _RELEASE_CUE.search(name[:group_match.start()]):
+        name = name[:group_match.start()] + "RARBG" + name[group_match.end():]
+    name = _GLUED_RELEASE_YEAR.sub(lambda m: m.group(1) + " " + m.group(2) if _valid_year(m.group(1)) else m.group(0), name)
     # Strip trailing "@handle-duplicate.title.year..." when title+year already appears before @handle
     dup_m = re.match(r"^(.*?\b(?:19|20)\d{2}\b[^@]*?)@\w+[-–—_](.+)$", name)
     if dup_m:
