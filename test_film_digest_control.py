@@ -83,7 +83,7 @@ class FilmDigestTests(unittest.IsolatedAsyncioTestCase):
         c=MemoryCollection()
         ctx=N(store=N(db={"film_digest_control":c}),settings=AsyncMock(return_value={}))
         data={"movies":[{"title":"Example","events":[{"kind":"digital","date":"2026-12-13","region":"NG"}],"fid":"x"}]}
-        with patch("film_digest_control.snapshot",AsyncMock(return_value=data)),patch("handlers.notify_admins",AsyncMock()) as notify:
+        with patch("film_digest_control.snapshot",AsyncMock(return_value=data)),patch("film_release_schedule.reconcile",AsyncMock(return_value=data)),patch("handlers.notify_admins",AsyncMock()) as notify:
             await briefing(ctx,None,now(7))
             notify.assert_not_awaited()
             await briefing(ctx,None,now(8))
@@ -123,3 +123,45 @@ class FilmDigestTests(unittest.IsolatedAsyncioTestCase):
         with patch("film_digest_control.snapshot",AsyncMock(return_value=data)):
             self.assertEqual(await scores(ctx),{"b":30,"c":100,"d":9})
             self.assertEqual(await scheduled_home_ids(ctx),{"d"})
+
+    async def test_reconcile_unseeded_exact_dated_movie(self):
+        from index import film_id
+        from film_release_schedule import reconcile
+        from unittest.mock import patch
+        fid=film_id("paper tiger",2026)
+        row={"tmdb":42,"title":"Paper Tiger","premiere":"2026-11-13","events":[]}
+        doc={"title":"Paper Tiger","year":2026}
+        store=N(get_films_by_ids=AsyncMock(return_value={fid:doc}),film_files=AsyncMock(return_value=[N(ext="mkv")]))
+        with patch("movie_cards.MovieCards",return_value=N(rows={},get=lambda *a:None)):
+            await reconcile(store,{"movies":[row]})
+            self.assertEqual(row["fid"],fid)
+            self.assertTrue(row["available"])
+            store.film_files.return_value=[N(ext="srt")]
+            await reconcile(store,{"movies":[row]})
+            self.assertFalse(row["available"])
+            doc["year"]=1975
+            await reconcile(store,{"movies":[row]})
+            self.assertIsNone(row["fid"])
+
+    def test_upcoming_exact_title_year_and_no_cinema_promise(self):
+        from film_release_schedule import upcoming_match
+        row={"tmdb":42,"title":"Ray Gunn","premiere":"2026-12-02",
+             "events":[{"date":"2026-12-18","kind":"digital","region":"US"}]}
+        data={"movies":[row]}
+        self.assertIs(upcoming_match(data,"Raygun",now(day=18)),row)
+        self.assertIsNone(upcoming_match(data,"Ray Gunn 2025",now(day=18)))
+        self.assertIsNone(upcoming_match(data,"Ray Gunn",now(day=19)))
+        self.assertIsNone(upcoming_match({"movies":[row,dict(row,tmdb=43)]},"Ray Gunn",now(day=18)))
+        self.assertIsNone(upcoming_match({"movies":[dict(row,available=True)]},"Ray Gunn",now(day=18)))
+        self.assertIsNone(upcoming_match({"movies":[dict(row,events=[dict(row["events"][0],kind="theatrical")])]},"Ray Gunn",now(day=18)))
+
+    async def test_notice_live_availability_and_no_provider_call(self):
+        from film_digest_control import upcoming_notice
+        from unittest.mock import patch
+        row={"tmdb":42,"title":"Ray Gunn","premiere":"2026-12-02",
+             "events":[{"date":"2026-12-18","kind":"digital","region":"US"}]}
+        ctx=N(store=N())
+        with patch("film_digest_control.snapshot",AsyncMock(return_value={"movies":[row]})),patch("film_release_schedule.reconcile",AsyncMock(return_value={"movies":[row]})) as check:
+            self.assertIn("18 December 2026",await upcoming_notice(ctx,"Raygun",now(day=18)))
+            check.return_value={"movies":[dict(row,available=True)]}
+            self.assertIsNone(await upcoming_notice(ctx,"Raygun",now(day=18)))

@@ -908,13 +908,20 @@ async def run_search(ctx: Ctx, show, owner: int, text: str, group: bool = False)
 
     if res.kind == "none":
         st = await ctx.settings()
-        if group and not allow_miss(st,text,"movie"):
+        from group_search import miss_mode
+        from film_digest_control import upcoming_notice
+        notice=None
+        if not group or miss_mode(st)!="silent":
+            try:notice=await upcoming_notice(ctx,title_query)
+            except Exception:log.warning("Cached release notice unavailable",exc_info=True)
+        if group and not notice and not allow_miss(st,text,"movie"):
             ctx.stats.add("group_ignored_miss")
             return
         await ctx.store.add_miss(res.query, owner)
         ctx.stats.add("m")
         ctx.stats.add("miss_group" if group else "miss_private")
         t, rows = ui.not_found_screen(text, st.get("series_bot"))
+        if notice:t=notice+"\n\n"+t
         sent = await show(t, rows)
         await _track(ctx, sent, Session(owner, text, "none", [], qkey=res.query, group=group))
         if group:
