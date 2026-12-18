@@ -126,5 +126,39 @@ class AuditedPromoTests(unittest.TestCase):
             with self.subTest(raw=raw):
                 self.assertEqual(normalize(parse_filename(raw).title),normalize(title))
 
+
+class RecoveryPrefixRegressionTests(unittest.TestCase):
+    def test_actual_recent_catalogue_filenames(self):
+        samples=[
+            ("@FBM_Tamil.Demonte.Colony.2015.HDrip.AC3.5.1.mkv","Demonte Colony",2015),
+            ("@BM_Links.The.Last.Samurai.2003.720p.BrRip.x264.YIFY.mp4","The Last Samurai",2003),
+            ("@CC_X265.Gang.Leader.2019.Telugu.720p.HDRip.HEVC.mkv","Gang Leader",2019),
+            ("@Tamilrockers_TG - Mundina Nildana (2019) Kannada HDRip.mkv","Mundina Nildana",2019),
+            ("@Mc_South Kadavul Irukaan Kumaru [2016] Tamil HDRip.mkv","Kadavul Irukaan Kumaru",2016),
+            ("@CINEMA_BEACON.Njan.Prakashan.2018.Mal.HD.400mb.mkv","Njan Prakashan",2018),
+            ("@CINEMA_BEACON_Namukku_Parkkan_Munthirithoppukal_1986Malayalam_HDRip.mp4","Namukku Parkkan Munthirithoppukal",1986),
+            ("@R_A_R_B_G_The_Fire_Within_1963_FRENCH_1080p_BluRay_H264_AAC_VXT.mkv","The Fire Within",1963),
+            ("@Tamil_Moviesu Neevevaro (2018) Tamil HDRip.mkv","Neevevaro",2018),
+            ("@Tamil_Fight_Club_1999_720p.mkv","Fight Club",1999),
+            ("R_A_R_B_G_Aprile_1998_720p.mkv","Aprile",1998),
+        ]
+        for raw,title,year in samples:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+
+    def test_release_group_and_language_are_independent(self):
+        p=parse_filename("Aprile.1998.720p.BluRay-R_A_R_B_G.mkv")
+        self.assertEqual((p.title,p.year,p.group),("Aprile",1998,"RARBG"))
+        p=parse_filename("@R_A_R_B_G_The_Fire_Within_1963_FRENCH_1080p_BluRay_H264_AAC_VXT.mkv")
+        self.assertEqual(p.group,"VXT");self.assertIn("French",p.languages)
+        self.assertNotIn("Tamil",parse_filename("@FBM_Tamil.Demonte.Colony.2015.HDrip.mkv").languages)
+        self.assertIn("Malayalam",parse_filename("@CINEMA_BEACON_Namukku_Parkkan_Munthirithoppukal_1986Malayalam_HDRip.mp4").languages)
+
+    def test_preserve_real_titles_and_unknown_handles(self):
+        for raw,title in [("Tamil Padam 2010 720p.mkv","Tamil Padam"),("Hindi Medium 2017 720p.mkv","Hindi Medium"),
+                          ("The Cinema Beacon 2020 720p.mkv","The Cinema Beacon"),("@Random_Handle_Example_2019_720p.mkv","Random Handle Example")]:
+            self.assertEqual(normalize(parse_filename(raw).title),normalize(title))
+
 if __name__ == "__main__":
     unittest.main()
