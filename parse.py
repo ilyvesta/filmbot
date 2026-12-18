@@ -46,7 +46,7 @@ _YEAR = re.compile(r"^(?:19|20)\d{2}$")
 _SXXEYY = re.compile(r"^(?:ss|s|t)(\d{1,2})[ ._-]*(?:e(?:p(?:isode)?)?|x)(\d{1,3})(?:-?e?(\d{1,3}))?$", re.I)
 _S_S_TYPO = re.compile(r"^s0*(\d{1,2})s0*(\d{1,3})$", re.I)
 _SONLY = re.compile(r"^s(\d{1,2})$", re.I)
-_EONLY = re.compile(r"^(?:e0*(\d{2,4})|ep[-._]?0*(\d{1,4})|eps?[-._]?0*(\d{1,4}))(?:v\d)?$", re.I)
+_EONLY = re.compile(r"^(?:e0*(\d{2,4})|ep[-._]?0*(\d{1,4})|eps?[-._]?0*(\d{1,4})|e0*(\d{1,4})[-–]e0*\d{1,4})(?:v\d)?$", re.I)
 _NXNN = re.compile(r"^(\d{1,2})x(\d{2,3})$", re.I)
 _SEASON_WORDS = {"season", "seasons", "staffel", "saison", "temporada", "stagione", "seizoen", "sezon", "säsong", "сезон", "sæson", "kausi"}
 _EP_WORDS = {"ep", "eps", "folge", "épisode", "episodio", "episódio", "capitulo", "capítulo", "puntata", "aflevering", "bölüm", "bolum", "odcinek", "avsnitt", "серия", "jakso"}
@@ -213,7 +213,7 @@ def strip_custom_promos(value: str, promos=()) -> str:
 
 # Observed uploader handles, matched only with an explicit @ and delimiter.
 # Never strip a bare title word or an unregistered underscore handle.
-_AUDITED_HANDLE = re.compile(r"(?i)^[\s_]*@(?:BM[ ._-]+Links|Cinema[ ._-]+Beacon|FBM[ ._-]+(?:Tamil|Telugu|Malayalam|Kannada|Hindi)|CC[ ._-]+X265|Tamilrockers[ ._-]+TG|Mc[ ._-]+South|Tamil[ ._-]+Moviesu|R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]+G|RARBG|HEVC_Moviesz|CU_ALL|mobile_mm|MM_New|MM_Links|MM_Linkz|MM_Old|x265_E4E|E4E_Rockers|CC_All|TROLLDCOMPANY|Tamil_LinkzZ|telugu_moviez|ASIAN_KING|PkOne|mkv[ _.-]+blasters|mfmixsouth|mfmixdub|MCArchives|Flickpix|moviegallery|WMR|CC|CK|IM)(?=[ ._\-:|])[\s._\-:|]+")
+_AUDITED_HANDLE = re.compile(r"(?i)^[\s_|]*@(?:I[ ._-]+M[ ._-]+D[ ._-]+B|MJ[ ._-]+Linkz|Mallu[ ._-]+Movies|Tamilrockers[ ._-]+vpn|Cinema[ ._-]+Company|C[ ._-]+V|CC[ ._-]+(?:New|Links)|FBM[ ._-]+(?:New|x265)|CK[ ._-]+Moviez|Team[ ._-]+HDT|Movie[ ._-]+Bazar[ ._-]+369|Irfan[ ._-]+Ali[ ._-]+786(?:[ ._-]+Filmy4Cab[ ._-]+com)?|Gx[ ._-]+Movies|OMKV[ ._-]+Movies|MC[ ._-]+4U|Adult[ ._-]+MovieX|BM[ ._-]+Links|Cinema[ ._-]+Beacon|FBM[ ._-]+(?:Tamil|Telugu|Malayalam|Kannada|Hindi)|CC[ ._-]+X265|Tamilrockers[ ._-]+TG|Mc[ ._-]+South|Tamil[ ._-]+Moviesu|R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]+G|RARBG|HEVC_Moviesz|CU_ALL|mobile_mm|MM_New|MM_Links|MM_Linkz|MM_Old|x265_E4E|E4E_Rockers|CC_All|TROLLDCOMPANY|Tamil_LinkzZ|telugu_moviez|ASIAN_KING|PkOne|mkv[ _.-]+blasters|mfmixsouth|mfmixdub|MCArchives|Flickpix|moviegallery|WMR|CC|CK|IM)(?=[ ._\-:|])[\s._\-:|]+")
 
 # Confirmed historical uploader labels, anchored at the beginning only.
 _AUDITED_LABEL = re.compile(r"(?i)^[\s_]*(?:BM[ ._-]+Links|Cinema[ ._-]+Beacon|Tamilrockers[ ._-]+TG|Mc[ ._-]+South|Tamil[ ._-]+Moviesu|R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]+G|E4E[ ._-]+Rockers|E4E|αнмα∂[ ._-]+ғαιвεяs|MM[ ._-]+(?:New|Links|Linkz|Old)|Tamil[ ._-]+LinkzZ|telugu[ ._-]+moviez|TROLLDCOMPANY|CK[ ._-]+(?:Moviez|™)|CC[ ._-]+ALL[ ._-]+MOVIES2|CC[ ._-]+ALL|HEVC[ ._-]+Moviesz|mfmixdub|mfmixsouth)(?=[ ._\-:|])[\s._\-:|]+")
@@ -221,14 +221,21 @@ _AUDITED_LABEL = re.compile(r"(?i)^[\s_]*(?:BM[ ._-]+Links|Cinema[ ._-]+Beacon|T
 # A language by itself is only a prefix when explicitly tagged with @ and
 # followed by a filename with release evidence; bare titles such as Tamil Padam
 # or Hindi Medium must never be changed.
+_AUDITED_HEADER = re.compile(
+    r"(?i)^\s*(?:Channel\s+(?=@I[ ._-]+M[ ._-]+D[ ._-]+B)|"
+    r"Telegram\s+@chuksmediaofficial\s+for\s+more[\s._-]+|"
+    r"Tg\s+@(?:StreamersHub|MoviesHuntHD)[\s._-]+|"
+    r"\[(?:HK|US)\]\s*Join\s+@(?:ғanѕzz|fanszz)[\s._-]+)"
+)
 _LANGUAGE_HANDLE = re.compile(r"(?i)^\s*@(Tamil|Telugu|Malayalam|Kannada|Hindi)(?=[ ._\-:|])[ ._\-:|]+")
 _RELEASE_CUE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:19\d{2}|20\d{2}|\d{3,4}p|4k|x26[45]|h26[45]|hevc|bluray|hdrip|dvdrip|web[ ._-]?(?:dl|rip)|s\d{1,2}e\d{1,3})(?![A-Za-z0-9])")
 _RARBG_SUFFIX = re.compile(r"(?i)(?<![A-Za-z0-9])R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]+G(?=\s*[\])}]?\s*$)")
+_GLUED_TECH_YEAR = re.compile(r"(?i)(?<!\d)((?:19|20)\d{2})(?=(?:2160|1440|1080|720|576|480|360)p\b|(?:BDRip|BRRip|BluRay|WEBRip|WEB[ ._-]?DL|HDRip|Extended|Remastered|Unrated)\b)")
 _GLUED_RELEASE_YEAR = re.compile(r"(?i)(?<![A-Za-z0-9])((?:19|20)\d{2})(Tamil|Telugu|Malayalam|Kannada|Hindi)(?=[ ._-]+(?:\d{3,4}p|x26[45]|h26[45]|hevc|hdrip|dvdrip|bluray|web[ ._-]?(?:dl|rip))(?![A-Za-z0-9]))")
 
 def strip_audited_prefix(name: str) -> str:
     for _ in range(4):
-        cleaned = _AUDITED_LABEL.sub("", _AUDITED_HANDLE.sub("", name))
+        cleaned = _AUDITED_LABEL.sub("", _AUDITED_HANDLE.sub("", _AUDITED_HEADER.sub("", name)))
         m = _LANGUAGE_HANDLE.match(cleaned)
         if m and _RELEASE_CUE.search(cleaned[m.end():]):
             cleaned = cleaned[m.end():]
@@ -355,6 +362,7 @@ def _parse(raw: str, name: str, rules=None) -> Parsed:
     group_match = _RARBG_SUFFIX.search(name)
     if group_match and _RELEASE_CUE.search(name[:group_match.start()]):
         name = name[:group_match.start()] + "RARBG" + name[group_match.end():]
+    name = _GLUED_TECH_YEAR.sub(lambda m: m.group(1) + " " if _valid_year(m.group(1)) else m.group(0), name)
     name = _GLUED_RELEASE_YEAR.sub(lambda m: m.group(1) + " " + m.group(2) if _valid_year(m.group(1)) else m.group(0), name)
     # Strip trailing "@handle-duplicate.title.year..." when title+year already appears before @handle
     dup_m = re.match(r"^(.*?\b(?:19|20)\d{2}\b[^@]*?)@\w+[-–—_](.+)$", name)
@@ -560,6 +568,8 @@ def _parse(raw: str, name: str, rules=None) -> Parsed:
 def parse_filename(raw: str, promos=(), rules=None) -> Parsed:
     """Parse one filename. Falls back to the unstripped name if cleaning ate the title
     (e.g. '[REC] (2007)')."""
+    if _OPAQUE_CAMERA.fullmatch(re.sub(r"(?i)\.[a-z0-9]{2,4}$", "", raw.strip())):
+        return Parsed(raw=raw, title="", ext=raw.rsplit(".", 1)[-1].upper() if "." in raw else None)
     parsed = _parse(raw, _strip_promo(raw, promos=promos), rules)
     if not parsed.title:
         parsed = _parse(raw, raw, rules)
@@ -571,13 +581,14 @@ def parse_filename(raw: str, promos=(), rules=None) -> Parsed:
     return parsed
 
 
+_OPAQUE_CAMERA = re.compile(r"(?i)^(?:video|vid|img|dsc|mov)[\s_-]+(?:\d{4}[-_ ]\d{2}[-_ ]\d{2}[\s_-]+\d{2}[-_ ]\d{2}[-_ ]\d{2}|\d{8}[\s_-]+\d{6})(?:[\s_-]+\d+)?$")
 _JUNK = re.compile(r"^(?:video|document|file|audio|img|vid)[\s_-]*\d*$|^movie(?:[\s_-]*\d*)$", re.I)
 _TECH_TITLE = re.compile(r"(?i)^(?:\d{3,4}p|4k|x26[45]|h26[45]|hevc|web[- ]?dl|bluray|aac)(?:\s+(?:\d+|nf|english|subtitle|subtitles|aac|hevc|hdr|x26[45]))*$")
 
 
 def is_junk(title: str) -> bool:
     """Generic names like 'Video 123' carry no title information."""
-    return not title or (normalize(title) != "movie 43" and bool(_JUNK.fullmatch(title.strip()) or _TECH_TITLE.fullmatch(title.strip())))
+    return not title or (normalize(title) != "movie 43" and bool(_JUNK.fullmatch(title.strip()) or _TECH_TITLE.fullmatch(title.strip()) or _OPAQUE_CAMERA.fullmatch(title.strip())))
 
 
 def caption_evidence(caption: str | None) -> str:

@@ -1,0 +1,35 @@
+name: Film filename parser census (read only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [parser-audit-20261218]
+    paths:
+      - '.github/workflows/parser-census.yml'
+      - 'tools/parser_catalogue_audit.py'
+permissions:
+  contents: read
+concurrency:
+  group: parser-census
+  cancel-in-progress: false
+jobs:
+  census:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Read only; aggregate counts
+        env:
+          FILM_MONGO_URI: ${{ secrets.FILM_MONGO_URI }}
+          FILM_DB: ${{ vars.FILM_DB }}
+        run: python tools/parser_catalogue_audit.py
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: parser-census-summary
+          path: parser-audit/summary.json
+          retention-days: 7
+          if-no-files-found: error
