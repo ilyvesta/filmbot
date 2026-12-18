@@ -92,19 +92,76 @@ async def fetch_schedule():
         return await asyncio.wait_for(discover(API(session,token)),timeout=240)
 
 async def reconcile(store,data):
+    """Recheck live catalogue, including productions outside the poster-card seed.
+
+    Candidate IDs are bounded by the release pool. Exact dated title/original
+    title matches are read-only; ambiguous provider/local identities stay held.
+    """
     from movie_cards import MovieCards
     from parse import VIDEO_EXTS
-    cards=MovieCards();reverse={}
-    for fid,row in cards.rows.items():reverse.setdefault(row["tmdb"],[]).append(fid)
+    from index import film_id
+    from normalize import normalize
+    from collections import defaultdict
+    cards=MovieCards();reverse=defaultdict(set);claims=defaultdict(set)
+    for fid,card in cards.rows.items():reverse[card["tmdb"]].add(fid)
+    candidates={}
     for row in data["movies"]:
-        ids=reverse.get(row["tmdb"],[])
+        tid=row["tmdb"];day=day_value(row.get("premiere"))
+        titles={normalize(row.get(k)) for k in ("title","original_title")}-{""}
+        exact={film_id(t,day.year) for t in titles} if day else set()
+        for fid in exact:claims[fid].add(tid)
+        candidates[tid]=(titles,day,exact|reverse[tid])
+    live=await store.get_films_by_ids(list({f for _,_,ids in candidates.values() for f in ids}))
+    for row in data["movies"]:
+        tid=row["tmdb"];titles,day,ids=candidates[tid]
         row["fid"]=None;row["available"]=False
-        if len(ids)!=1:continue
-        fid=ids[0];doc=await store.get_film(fid)
-        if not doc or not cards.get(fid,doc["title"],doc["year"]):continue
-        row["fid"]=fid
-        row["available"]=any((f.ext or "").casefold() in VIDEO_EXTS for f in await store.film_files(fid))
+        if len(reverse[tid])>1:continue
+        matched=[]
+        for fid in ids:
+            doc=live.get(fid)
+            if not doc:continue
+            card=cards.rows.get(fid)
+            if card and card["tmdb"]!=tid:continue
+            if claims[fid]-{tid}:continue
+            if cards.get(fid,doc["title"],doc["year"]) and fid in reverse[tid]:
+                matched.append(fid)
+            elif day and doc["year"]==day.year and normalize(doc["title"]) in titles:
+                matched.append(fid)
+        # Two exact language/title variants can coexist locally. Do not assign
+        # a canonical ID in that case, but either verified video proves presence.
+        if len(matched)==1:row["fid"]=matched[0]
+        for fid in matched:
+            if any((f.ext or "").casefold() in VIDEO_EXTS for f in await store.film_files(fid)):
+                row["available"]=True;break
     return data
+
+def upcoming_match(data,query,now=None):
+    """Exact title (including a unique whitespace variant) and optional year.
+    Never backdate, confuse cinema with home release, or promise availability.
+    """
+    import re
+    from normalize import normalize
+    text=normalize(query)
+    m=re.fullmatch(r"(.+) ((?:19|20)\d{2})",text)
+    title,year=(m.group(1),int(m.group(2))) if m else (text,None)
+    if not title:return None
+    matches={}
+    compact=title.replace(" ","")
+    def equivalent(name):
+        if name==compact:return True
+        # Common single duplicated-letter typo, only in sufficiently long titles.
+        if min(len(name),len(compact))<6 or abs(len(name)-len(compact))!=1:return False
+        longer,shorter=sorted((name,compact),key=len,reverse=True)
+        return any(longer[i]==longer[i-1] and longer[:i]+longer[i+1:]==shorter for i in range(1,len(longer)))
+    for row in data.get("movies",[]):
+        names={normalize(row.get(k)).replace(" ","") for k in ("title","original_title")}
+        day=day_value(row.get("premiere"))
+        if any(equivalent(name) for name in names) and (year is None or (day and day.year==year)):
+            matches[row["tmdb"]]=row
+    if len(matches)!=1:return None
+    row=next(iter(matches.values()))
+    if status(row,now) not in ("upcoming_home","expected_today"):return None
+    return row
 
 async def score_recent(store,data,api):
     """Bounded external scoring for newly indexed films outside the release pool.

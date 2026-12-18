@@ -109,13 +109,13 @@ async def deadline_tick(ctx,client,now=None):
         if claim.get("status") in ("pending","sent"):return {"status":"already_claimed"}
     return {"status":"sent" if ok else "not_sent"}
 
-def schedule_text(data,view,now=None):
+def schedule_text(data,view,now=None,include_available_cinema=True):
     groups={"missing":{"missing","awaiting","identity_review"},"upcoming":{"upcoming_home","expected_today"},"cinema":{"theatrical_only"}}
     movies=[]
     for r in data.get("movies",[]):
         st=status(r,now)
         if view=="cinema":
-            if any(e["kind"] in ("theatrical","limited_theatrical") for e in r.get("events",[])):movies.append((r,st))
+            if (include_available_cinema or st!="available") and any(e["kind"] in ("theatrical","limited_theatrical") for e in r.get("events",[])):movies.append((r,st))
         elif st in groups[view] and r.get("events"):movies.append((r,st))
     lines=[f"<b>Vesta · Film {view}</b>",f"{len(movies)} productions · dates are regional, not availability promises."]
     for r,st in movies[:25]:
@@ -135,6 +135,9 @@ async def control(ctx,client,cb,show,act):
         t,r=digest_settings_screen(await ctx.settings());await show(t,r)
     else:
         data=await snapshot(ctx)
+        if data:
+            from film_release_schedule import reconcile
+            data=await reconcile(ctx.store,data)
         await show(schedule_text(data,act) if data else "Film schedule unavailable. The external refresh has not supplied a recent snapshot.",[[Btn("Back","dg:menu")]])
     await cb.answer()
 
@@ -145,11 +148,13 @@ async def briefing(ctx,client,now=None):
     if await col(ctx).find_one({"_id":key}):return
     data=await snapshot(ctx)
     if not data:return
-    # Use the cached reconciliation, not a second scan from the bot host.
+    # A bounded live catalogue read prevents already indexed films reappearing.
+    from film_release_schedule import reconcile
+    data=await reconcile(ctx.store,data)
     sections=[("Missing / identity review","missing"),("Expected home releases","upcoming"),("Cinema releases","cinema")]
-    lines=["<b>Vesta · Daily film release briefing</b>","Availability as of the last external refresh; regional dates are not availability promises."]
+    lines=["<b>Vesta · Daily film release briefing</b>","Catalogue checked before this briefing; regional dates are not availability promises."]
     for title,view in sections:
-        text=schedule_text(data,view,n).splitlines()
+        text=schedule_text(data,view,n,include_available_cinema=False).splitlines()
         lines.extend(["",f"<b>{title}</b>",*text[1:2],*text[2:12]])
     while len("\n".join(lines))>3800:lines.pop()
     try:await col(ctx).insert_one({"_id":key,"status":"pending","created":time.time()})
@@ -173,3 +178,23 @@ async def run(ctx,client):
                 next_brief=time.monotonic()+600
                 await briefing(ctx,client)
         except Exception:log.exception("Film Digest worker failed")
+
+async def upcoming_notice(ctx,query,now=None):
+    """Cached TMDB dates; no provider request on the user search path."""
+    from film_release_schedule import upcoming_match,day_value,reconcile
+    data=await snapshot(ctx)
+    row=upcoming_match(data,query,now)
+    if not row:return None
+    checked=await reconcile(ctx.store,{"movies":[dict(row)]})
+    row=checked["movies"][0]
+    if row["available"]:return None
+    home=[e for e in row["events"] if e["kind"] in ("digital","physical")]
+    first=min(e["date"] for e in home)
+    events=[e for e in home if e["date"]==first]
+    kind="digital" if any(e["kind"]=="digital" for e in events) else "physical"
+    regions=", ".join(sorted({e["region"] for e in events if e["kind"]==kind})[:5])
+    title=html.escape(row["title"])
+    date_label=day_value(first).strftime("%d %B %Y")
+    return (f"<b>{title} · expected home release</b>\n"
+            f"TMDB lists {html.escape(kind)} release on {date_label} ({html.escape(regions)}). "
+            "This is a regional release date, not a guarantee of when the film will be added to the bot.")
