@@ -72,6 +72,18 @@ class Identity(unittest.TestCase):
         self.assertEqual(a["target"],self.target["_id"])
 
 class RepairPolicy(unittest.TestCase):
+    def test_new_prefix_caption_must_independently_agree(self):
+        from film_repair import proposed_prefix_move
+        source=film("Cine Beacon Joseph",2018)
+        d=file("a",source,"@Cine_Beacon.Joseph.2018.Malayalam.DVDRip.885MB.mkv",cap="Movie: Joseph (2018)\nQuality: DVDRip")
+        a,why=proposed_prefix_move(source,d,{})
+        self.assertIsNone(why);self.assertEqual(a["target"],fid("Joseph",2018))
+        for cap in ("Joseph (2019)","Another Film (2018)","Quality: DVDRip","Joseph (2018)\nAnother Film (2018)"):
+            self.assertIsNone(proposed_prefix_move(source,dict(d,cap=cap),{})[0],cap)
+        self.assertIsNone(proposed_prefix_move(film("Cine Beacon Joseph",2018,locked=True),d,{})[0])
+        old=film("BM Links Joseph",2018)
+        self.assertIsNone(proposed_prefix_move(old,file("a",old,"@BM_Links.Joseph.2018.720p.mkv",cap="Joseph (2018)"),{})[0])
+
     def test_promo_and_safe_redirect(self):
         s=film("@WMR Annabelle",2014)
         f=file("a",s,"@WMR_Annabelle_2014_720p.mkv")

@@ -7,6 +7,7 @@ from pymongo import MongoClient
 from film_identity import source_digest
 from parse import parse_filename,parse_best,VIDEO_EXTS
 from normalize import normalize
+from film_repair import proposed_prefix_move, same_identity
 
 FAMILIES={
     'cine_beacon':r'^Cine Beacon(?: |$)',
@@ -33,6 +34,25 @@ def review(db):
                 if normalize(q.title)!=normalize(p.title) or q.year!=p.year:counts['caption_or_combined_differs']+=1
                 if len(examples)<8:
                     examples.append({'stored_title':s.get('t'),'stored_year':s.get('y'),'name':name[:180],'parsed_title':p.title,'parsed_year':p.year,'combined_title':q.title,'combined_year':q.year,'caption_present':bool(d.get('cap')),'video':str(d.get('x') or '').lower() in VIDEO_EXTS})
+        if label in ('cine_beacon','film_corner','mohlk_mg'):
+            for source in rows[:100]:
+                files=list(db.files.find({'f':source['_id']},{'n':1,'x':1,'cap':1,'z':1,'c':1,'m':1},max_time_ms=30000).limit(501))
+                if not files or len(files)!=source.get('n') or len(files)>500:
+                    counts['held_incomplete_groups']+=1;continue
+                actions=[]
+                for doc in files:
+                    a,why=proposed_prefix_move(source,doc,cfg)
+                    if not a:counts['held_'+why]+=1
+                    else:actions.append(a)
+                if len(actions)!=len(files) or len({a['target'] for a in actions})!=1:continue
+                a=actions[0]
+                target=db.films.find_one({'_id':a['target']})
+                if not same_identity(target,a['title'],a['year']) or target.get('locked') or not target.get('n'):
+                    counts['held_target_identity']+=len(files);continue
+                videos=db.files.find({'f':a['target'],'x':{'$in':sorted(VIDEO_EXTS|{x.upper() for x in VIDEO_EXTS})}},{'n':1}).limit(24)
+                if not any((p:=parse_filename(v['n'])).kind=='movie' and p.year==a['year'] and normalize(p.title)==normalize(a['title']) for v in videos):
+                    counts['held_target_video_evidence']+=len(files);continue
+                counts['whole_groups_ready_for_new_preview']+=1;counts['files_ready_for_new_preview']+=len(files)
         result[label]={'counts':dict(counts),'truncated':len(rows)>100,'examples':examples}
     # Compare the frozen completed plan against current source membership,
     # without revealing token, Telegram identifiers, or raw captions.

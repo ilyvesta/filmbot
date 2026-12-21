@@ -185,6 +185,23 @@ class WiderParsingAuditTests(unittest.TestCase):
                 p=parse_filename(raw)
                 self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
 
+    def test_followup_observed_uploader_prefixes(self):
+        for raw,title,year in [
+            ("@Cine_Beacon.Joseph.2018.Malayalam.DVDRip.885MB.mkv","Joseph",2018),
+            ("Film_Corner_Tg Sura [2010] Tamil HDRip 300Mb 360p.mp4.mp4","Sura",2010),
+            ("@Film_Corner_Tg Kirik Party (2016) - DVDRip - 700MB.mkv","Kirik Party",2016),
+            ("@MOHLK_MG | Mission Impossible Fallout 2018 720p BRRip HEVC.mp4","Mission Impossible Fallout",2018),
+        ]:
+            p=parse_filename(raw);self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+        for raw,title in [
+            ("Cine Beacon 2018 720p.mkv","Cine Beacon"),
+            ("Film Corner 2019 720p.mkv","Film Corner"),
+            ("Movie Theater Massacre 2023 720p.mp4","Movie Theater Massacre"),
+            ("Tamil Padam 2010 720p.mkv","Tamil Padam"),
+            ("Radhe Shyam Telugu 2022 720p.mkv","Radhe Shyam Telugu"),
+        ]:
+            self.assertEqual(normalize(parse_filename(raw).title),normalize(title))
+
     def test_guard_against_false_identity_or_series(self):
         from parse import is_junk
         p=parse_filename("@I_M_D_B Are.You.Human.Too.E27-E28.540p.HDTV.PerSub.mkv")

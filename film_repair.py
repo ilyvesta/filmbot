@@ -19,7 +19,7 @@ from collections import defaultdict
 from normalize import normalize
 from index import film_id
 from parse import (_AUDITED_HANDLE, _TECH_TITLE, parse_filename, parse_best,
-                   strip_custom_promos, is_junk, VIDEO_EXTS, SUB_EXTS, caption_evidence, strip_audited_prefix)
+                   strip_custom_promos, is_junk, VIDEO_EXTS, SUB_EXTS, caption_evidence, strip_audited_prefix, reviewed_followup_prefix)
 from store import FileRec, _doc
 from film_identity import read_manifest, source_digest, verified_source, MAX_SOURCE_FILES
 
@@ -39,7 +39,7 @@ TARGETED_SCOPES=("aliases","timestamps","promos","targeted")
 PREFIX_SCOPE="prefix-audit"
 # Candidate source labels observed in live catalogue rows. These are only a
 # scan filter; they are NEVER sufficient to authorize a title change.
-PREFIX_TITLE_QUERY=r"^(?:@|[|]|(?:B|I M D B|Channel|Telegram|Tg|Join|BM Links|Cinema Beacon|R A R B G|RARBG|Tamilrockers|Tamil|Telugu|Malayalam|Kannada|Hindi|X265|MJ Linkz|Linkz|Links|Mallu Movies|Movies|MC 4U|Mc South|C V|Company|New|Moviez|Team HDT|Movie Bazar|Ali 786|Adult MovieX|MM|FBM|Gx Movies|OMKV Movies|E4E|WMR|CK|CC)(?:[ ._-]|$))"
+PREFIX_TITLE_QUERY=r"^(?:@|[|]|(?:B|I M D B|Channel|Telegram|Tg|Join|BM Links|Cinema Beacon|Cine Beacon|Film Corner Tg|MOHLK MG|R A R B G|RARBG|Tamilrockers|Tamil|Telugu|Malayalam|Kannada|Hindi|X265|MJ Linkz|Linkz|Links|Mallu Movies|Movies|MC 4U|Mc South|C V|Company|New|Moviez|Team HDT|Movie Bazar|Ali 786|Adult MovieX|MM|FBM|Gx Movies|OMKV Movies|E4E|WMR|CK|CC)(?:[ ._-]|$))"
 TARGETED_PATH=Path(__file__).with_name("targeted-movie-repairs.json")
 
 def targeted_rows(scope):
@@ -137,6 +137,21 @@ def proposed_move(source, doc, cfg, mapping=None):
     return {"uid":doc["_id"],"digest":source_digest([doc]),"target":target,
             "title":title,"year":year,"require_existing":bool(mapping or (source.get("y") is None and normalize(source.get("t"))==normalize(title)))}, None
 
+def matching_followup_caption(raw,p,cap,cfg):
+    # Do not relax the existing generic prefix rule. Only these newly reviewed
+    # uploader forms may use independent explicit agreeing caption evidence.
+    if not reviewed_followup_prefix(raw) or len(str(cap))>2048:return False
+    lines=[x.strip() for x in str(cap).splitlines() if x.strip()]
+    if not 1<=len(lines)<=8:return False
+    agreeing=0
+    for line in lines:
+        if re.match(r"(?i)^(?:quality|resolution|source|audio|languages?|codec|size|genre|rating|runtime|duration|imdb|country)\s*:",line):continue
+        line=re.sub(r"(?i)^(?:movie(?: name)?|film(?: name)?|title)\s*:\s*","",line)
+        alt=parse_filename(line,promos=cfg.get("custom_promos") or [],rules=cfg.get("parser_rules"))
+        if alt.kind!="movie" or is_junk(alt.title) or alt.year!=p.year or normalize(alt.title)!=normalize(p.title):return False
+        agreeing+=1
+    return agreeing>0
+
 def proposed_prefix_move(source,doc,cfg):
     """Only an observed removed filename prefix may explain the stored title.
     Exact dated source and existing dated destination; no new identities.
@@ -146,11 +161,13 @@ def proposed_prefix_move(source,doc,cfg):
     cleaned=strip_audited_prefix(raw)
     if cleaned==raw or not cleaned or not raw.endswith(cleaned):
         return None,"no_verified_prefix"
-    if source.get("locked") or doc.get("cap") or str(doc.get("x") or "").lower() not in VIDEO_EXTS:
+    if source.get("locked") or (doc.get("cap") and not reviewed_followup_prefix(raw)) or str(doc.get("x") or "").lower() not in VIDEO_EXTS:
         return None,"caption_extension_or_lock"
     p=parse_filename(raw,promos=cfg.get("custom_promos") or [],rules=cfg.get("parser_rules"))
     if p.kind!="movie" or is_junk(p.title) or not p.year or p.year!=source.get("y") or (p.ext or "").lower() not in VIDEO_EXTS:
         return None,"year_or_media_review"
+    if doc.get("cap") and not matching_followup_caption(raw,p,doc["cap"],cfg):
+        return None,"caption_extension_or_lock"
     old=normalize(source.get("t")).split(); new=normalize(p.title).split()
     removed=normalize(raw[:-len(cleaned)]).split()
     if not new or len(old)<=len(new) or old[-len(new):]!=new:

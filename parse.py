@@ -229,6 +229,13 @@ _AUDITED_HEADER = re.compile(
 )
 _LANGUAGE_HANDLE = re.compile(r"(?i)^\s*@(Tamil|Telugu|Malayalam|Kannada|Hindi)(?=[ ._\-:|])[ ._\-:|]+")
 _RELEASE_CUE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:19\d{2}|20\d{2}|\d{3,4}p|4k|x26[45]|h26[45]|hevc|bluray|hdrip|dvdrip|web[ ._-]?(?:dl|rip)|s\d{1,2}e\d{1,3})(?![A-Za-z0-9])")
+# Verified by the read-only December prefix followup. These are anchored
+# uploader forms only: do not generalize to bare Movie or language words.
+_FOLLOWUP_PREFIX = re.compile(r"(?i)^\s*(?:@Cine[._ -]+Beacon[ ._-]+|@?Film_Corner_Tg[ ._-]+|@MOHLK_MG\s*\|\s*)")
+def reviewed_followup_prefix(name):
+    m=_FOLLOWUP_PREFIX.match(name or "")
+    return m if m and _RELEASE_CUE.search(name[m.end():]) else None
+
 _RARBG_SUFFIX = re.compile(r"(?i)(?<![A-Za-z0-9])R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]+G(?=\s*[\])}]?\s*$)")
 _GLUED_TECH_YEAR = re.compile(r"(?i)(?<!\d)((?:19|20)\d{2})(?=(?:2160|1440|1080|720|576|480|360)p\b|(?:BDRip|BRRip|BluRay|WEBRip|WEB[ ._-]?DL|HDRip|Extended|Remastered|Unrated)\b)")
 _GLUED_RELEASE_YEAR = re.compile(r"(?i)(?<![A-Za-z0-9])((?:19|20)\d{2})(Tamil|Telugu|Malayalam|Kannada|Hindi)(?=[ ._-]+(?:\d{3,4}p|x26[45]|h26[45]|hevc|hdrip|dvdrip|bluray|web[ ._-]?(?:dl|rip))(?![A-Za-z0-9]))")
@@ -236,6 +243,9 @@ _GLUED_RELEASE_YEAR = re.compile(r"(?i)(?<![A-Za-z0-9])((?:19|20)\d{2})(Tamil|Te
 def strip_audited_prefix(name: str) -> str:
     for _ in range(4):
         cleaned = _AUDITED_LABEL.sub("", _AUDITED_HANDLE.sub("", _AUDITED_HEADER.sub("", name)))
+        followup = reviewed_followup_prefix(cleaned)
+        if followup:
+            cleaned = cleaned[followup.end():]
         m = _LANGUAGE_HANDLE.match(cleaned)
         if m and _RELEASE_CUE.search(cleaned[m.end():]):
             cleaned = cleaned[m.end():]
