@@ -145,10 +145,22 @@ def matching_followup_caption(raw,p,cap,cfg):
     if not 1<=len(lines)<=8:return False
     agreeing=0
     for line in lines:
-        if re.match(r"(?i)^(?:quality|resolution|source|audio|languages?|codec|size|genre|rating|runtime|duration|imdb|country)\s*:",line):continue
-        line=re.sub(r"(?i)^(?:movie(?: name)?|film(?: name)?|title)\s*:\s*","",line)
+        # Cosmetic markup around title labels and standalone decorative lines.
+        line=re.sub(r"^[^\w@]+|[^\w)\]@]+$","",line).strip()
+        if not line:continue
+        if re.fullmatch(r"(?i)(?:@\w+|(?:https?://)?(?:t\.me|telegram\.me)/[\w+/-]+)",line):continue
+        if re.fullmatch(r"(?i)(?:join|subscribe|follow|uploaded by|powered by)\s+@\w+",line):continue
+        if re.match(r"(?i)^(?:quality|resolution|source|audio|languages?|codec|size|file size|genre|rating|runtime|duration|imdb|country)\s*:",line):continue
+        y=re.fullmatch(r"(?i)(?:year|release year)\s*:\s*(\d{4})",line)
+        if y:
+            if int(y[1])!=p.year:return False
+            continue
+        line=re.sub(r"(?i)^(?:movie(?: name| title)?|film(?: name| title)?|file name|filename|title)\s*:\s*","",line)
         alt=parse_filename(line,promos=cfg.get("custom_promos") or [],rules=cfg.get("parser_rules"))
-        if alt.kind!="movie" or is_junk(alt.title) or alt.year!=p.year or normalize(alt.title)!=normalize(p.title):return False
+        if alt.kind!="movie" or is_junk(alt.title) or alt.year not in (None,p.year) or normalize(alt.title)!=normalize(p.title):return False
+        # A title-only caption can corroborate the title, but only the exact
+        # dated filename and existing dated video destination establish year.
+        if alt.year is None and normalize(line)!=normalize(p.title):return False
         agreeing+=1
     return agreeing>0
 

@@ -78,7 +78,9 @@ class RepairPolicy(unittest.TestCase):
         d=file("a",source,"@Cine_Beacon.Joseph.2018.Malayalam.DVDRip.885MB.mkv",cap="Movie: Joseph (2018)\nQuality: DVDRip")
         a,why=proposed_prefix_move(source,d,{})
         self.assertIsNone(why);self.assertEqual(a["target"],fid("Joseph",2018))
-        for cap in ("Joseph (2019)","Another Film (2018)","Quality: DVDRip","Joseph (2018)\nAnother Film (2018)"):
+        for cap in ("🎬 **Movie: Joseph (2018)**\nQuality: DVDRip","Movie: Joseph\nYear: 2018\n@Cine_Beacon"):
+            self.assertIsNotNone(proposed_prefix_move(source,dict(d,cap=cap),{})[0],cap)
+        for cap in ("Joseph\nYear: 2019","Joseph (2019)","Another Film (2018)","Quality: DVDRip","Joseph (2018)\nAnother Film (2018)"):
             self.assertIsNone(proposed_prefix_move(source,dict(d,cap=cap),{})[0],cap)
         self.assertIsNone(proposed_prefix_move(film("Cine Beacon Joseph",2018,locked=True),d,{})[0])
         old=film("BM Links Joseph",2018)
