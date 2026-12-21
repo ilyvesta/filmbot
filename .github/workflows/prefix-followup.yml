@@ -1,0 +1,22 @@
+name: Film prefix followup evidence (read only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [prefix-followup-evidence-20261221]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - name: Inspect observed live prefix families and completed plan evidence
+        env:
+          FILM_MONGO_URI: ${{ secrets.FILM_MONGO_URI }}
+          FILM_DB: ${{ secrets.FILM_DB }}
+        run: python tools/prefix_followup.py
