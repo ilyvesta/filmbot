@@ -176,7 +176,7 @@ def film_screen(title: str, year: int | None, variants: list, page: int, can_bac
                 is_admin: bool = False, fid: str = "", note: str = "", mode: str = "",
                 picked: bool = False, watch: bool | None = None, shuffle: str | None = None,
                 series_group: str | None = None, is_supporter: bool = False, user_name: str = "",
-                metadata: dict | None = None, share_url: str | None = None) -> tuple[str, Rows]:
+                metadata: dict | None = None) -> tuple[str, Rows]:
     """variants: FileRec-like objects, best first. One full-width button per version.
     mode 'remove' = admin picking a file to delete."""
     pages = pages_of(len(variants), PAGE_VARIANTS)
@@ -213,9 +213,7 @@ def film_screen(title: str, year: int | None, variants: list, page: int, can_bac
         nav.append(Btn("Cancel", f"v:{page}"))
     else:
         if watch is not None and fid:
-            row=[Btn("Remove from watchlist" if watch else "Add to watchlist", f"wl:{fid}")]
-            if share_url: row.append(Btn("↗ Share",url=share_url))
-            rows.append(row)
+            rows.append([Btn("Remove from watchlist" if watch else "Add to watchlist", f"wl:{fid}")])
         if can_back:
             nav.append(Btn("‹ Back", "b"))
         if shuffle:

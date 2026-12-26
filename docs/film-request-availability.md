@@ -4,8 +4,7 @@ Deploy with the existing catalogue repair draft only when the indexing/recovery
 operation can safely tolerate a bot restart. No catalogue mutation, Telegram
 media download, or live request write was performed by this change.
 
-- Normal result requests, missing-quality requests, supporter batches and
-  explicit private **Missing version?** prompts share one fresh file-evidence
+- Normal result requests, missing-quality requests and supporter batches share one fresh file-evidence
   check. An indexed title alone does not prove delivery: only a relevant
   video/subtitle with a saved reusable reference or verified source qualifies;
   known missing/mismatched sources, samples and trailers do not.
@@ -15,7 +14,9 @@ media download, or live request write was performed by this change.
   different release years never silently fulfil a request.
 - Specific quality, codec, source, container, audio language, subtitle, cut,
   and other supported evidence must match one record. Unsupported metadata
-  requirements, accessibility needs, and broken-file reports stay open.
+  requirements, accessibility needs, and broken-file reports stay open. The separate
+  version-request and Share buttons are intentionally not displayed; search-based
+  requests and existing per-file reports remain available.
 - Likely series are routed to the configured series bot for new requests,
   without claiming they are available or automatically closing old requests.
 - The 10-minute reconciliation job checks existing open requests, sends

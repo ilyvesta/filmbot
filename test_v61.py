@@ -61,8 +61,10 @@ class Cards(unittest.IsolatedAsyncioTestCase):
     async def test_ui_file_buttons_unchanged(self):
         v=[FileRec("a",FID,-1,1,1024,res="720p",codec="x264",ext="MKV")]
         plain,old=ui.film_screen("Before Sunrise",1995,v,0,False,fid=FID,watch=False)
-        rich,new=ui.film_screen("Before Sunrise",1995,v,0,False,fid=FID,watch=False,metadata=CARD,share_url="https://t.me/share/url")
+        rich,new=ui.film_screen("Before Sunrise",1995,v,0,False,fid=FID,watch=False,metadata=CARD)
         self.assertEqual(old[0],new[0]); self.assertEqual(new[0][0].data,"s:0")
+        self.assertEqual(old,new)
+        self.assertFalse(any("Share" in b.text or "Missing version" in b.text for row in new for b in row))
         self.assertNotIn("Film ID",rich); self.assertIn("101 min",rich); self.assertIn("&lt;story&gt; &amp;",rich)
         self.assertIn("Film ID",ui.film_screen("Before Sunrise",1995,v,0,False,is_admin=True,fid=FID)[0])
         self.assertIn("Tap a version to receive it.",rich)

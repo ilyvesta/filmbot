@@ -12,7 +12,6 @@ import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from html import escape
-from urllib.parse import urlencode
 
 from pyrogram import filters
 from pyrogram.enums import ChatMemberStatus, ChatType, ParseMode
@@ -263,7 +262,7 @@ async def _request_redirect(ctx, text, decision):
         message = f"<b>Which film?</b>\n{escape(labels)}\nSearch with the release year if you mean a different film."
     else:
         message = f"<b>Already indexed</b>\n{escape(labels)}"
-    return message + "\nOpen the film. If you need another quality, audio, subtitles, edition or have a file problem, tap Missing version?", _request_film_links(ctx, decision.films)
+    return message + "\nOpen the film. For another quality or edition, include it in your search.", _request_film_links(ctx, decision.films)
 
 
 async def _save_film_request(ctx, client, uid, text):
@@ -279,30 +278,6 @@ async def _save_film_request(ctx, client, uid, text):
         await notify_inbox(ctx, client, f"{sup_tag}Movie request: <code>{escape(text)}</code> ({count} "
                            f"{'person' if count == 1 else 'people'})\nKey: <code>{escape(qkey)}</code>", rq_rows)
     return added
-
-
-async def _version_reply(ctx, client, m, fid, reason):
-    from request_availability import valid_reason
-    if not valid_reason(reason):
-        await m.reply_text("Please specify a missing version or file problem: e.g. 1080p, English subtitles, Hindi audio, MP4, extended cut, file won't download. Reply to the original prompt.")
-        return
-    f = await asyncio.to_thread(ctx.index.get, fid)
-    if not f:
-        await m.reply_text("This film entry has changed. Search again to request a version.")
-        return
-    text = f"{f.label} — {reason}"
-    try:
-        decision = await _check_request(ctx, text)
-        if decision.state != "allow":
-            body, rows = await _request_redirect(ctx, text, decision)
-            await m.reply_text(body, parse_mode=HTML, reply_markup=kb(rows))
-            return
-        added = await _save_film_request(ctx, client, m.from_user.id, text)
-    except Exception:
-        log.exception("version request failed")
-        await m.reply_text("Couldn't check or save your request. Please try again.")
-        return
-    await m.reply_text("Version requested. I'll let you know when it's added." if added else "You're already waiting for this version.")
 
 
 async def _custom_request_prompt(ctx, client, uid):
@@ -343,16 +318,12 @@ async def _supporter_reply(ctx, client, m):
     prompt = str(getattr(rep, 'text', '') or '')
     match = re.match(r'^(Donation receipt|Donation follow-up|Donation admin reply) · (cl_[a-zA-Z0-9_-]+)\n', prompt)
     custom = prompt.startswith('Supporter custom requests\n\nReply to THIS message')
-    version = re.match(r'^Film version request · ([a-f0-9]{10})\n', prompt)
-    if not match and not custom and not version:
+    if not match and not custom:
         return False
     uid = m.from_user.id
     text = (getattr(m, 'text', None) or getattr(m, 'caption', None) or '').strip()
     if text.lower() in ('cancel', 'stop', '/cancel'):
         await m.reply_text('Cancelled. Nothing was forwarded.')
-        return True
-    if version:
-        await _version_reply(ctx, client, m, version.group(1), text)
         return True
     if custom:
         if not await ctx.is_supporter(uid):
@@ -883,18 +854,13 @@ async def _film_view(ctx: Ctx, s: Session):
     if s.group:
         if st.get("group_metadata_enabled",True): metadata=ctx.cards.get(fid,title,year)
     elif st.get("metadata_enabled",True) and not await ctx.compact_cards(s.owner): metadata=ctx.cards.get(fid,title,year)
-    share_url=("https://t.me/share/url?"+urlencode({"url":f"https://t.me/{ctx.bot_username}?start=film_{fid}"})) if ctx.bot_username and not s.group else None
     text,rows=ui.film_screen(title, year, s.variants, s.vpage,
                           can_back=len(s.hits) > 1 or bool(s.header) or s.kind in ("surprise", "mylist"),
                           is_admin=ctx.is_admin(s.owner) and not s.group, fid=fid, note=note, mode=s.mode,
                           picked=fid in st["picks"], watch=watch, shuffle=s.shuffle,
-                          series_group=series_grp, metadata=metadata,share_url=share_url)
+                          series_group=series_grp, metadata=metadata)
     if q:
         rows.insert(max(0,len(rows)-1),[Btn("Request "+q,"qa:req")] if getattr(s,"quality_missing",False) else [Btn("Show all qualities","qa:all")])
-    if not s.mode and not s.group:
-        rows.insert(max(0,len(rows)-1), [Btn("Missing version?", "rqv")])
-    elif not s.mode and ctx.bot_username:
-        rows.insert(max(0,len(rows)-1), [Btn("Missing version?", url=f"https://t.me/{ctx.bot_username}?start=film_{fid}")])
     return text,rows
 
 
@@ -2007,13 +1973,6 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
             await ctx.store.cancel_request(sess.reqs[int(rest)], uid)
         t, rows = await _mylist_view(ctx, uid, sess, page)
         await show(t, rows)
-    elif head == "rqv" and sess.film and not sess.group:
-        fid, title, year = sess.film
-        await cb.answer()
-        await _send_reply_prompt(client, uid, f"<b>Film version request</b> · <code>{fid}</code>\n"
-            f"{escape(title)}{f' ({year})' if year else ''}\n\nReply with the version or problem: "
-            "1080p, Hindi audio, English subtitles, extended cut, or a file that won't download. Ignore to cancel.")
-        return
     elif head == "qa" and arg=="req" and sess.film and getattr(sess,"quality_missing",False):
         q=getattr(sess,"requested_quality",None)
         if not q:await cb.answer("Search again.",show_alert=True);return
@@ -3927,7 +3886,7 @@ async def reconcile_requests_once(ctx, client, *, notice_cap=60):
             body = f"<b>{label}</b> — your requested title is indexed."
             if decision.spec.specific:
                 body = f"<b>{label}</b> — your requested version ({reason}) is indexed."
-            body += "\nOpen the film to check the files. If none works, tap Missing version?"
+            body += "\nOpen the film to check the files."
             rows = _request_film_links(ctx, [f])
             for uid in set(req["users"]) - set(req.get("notified", [])):
                 retry_key = (req["key"], req.get("ts"), uid)
