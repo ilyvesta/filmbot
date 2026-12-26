@@ -184,9 +184,17 @@ def parse_request(text: str, *, literal=False) -> Spec:
         spec.manual = True
     return spec
 
+def generic_reason(reason: str) -> bool:
+    key = normalize(reason)
+    return (not key or key in _GENERIC
+            or bool(re.fullmatch(r"(?:please )?(?:send|add|upload|give|request|need|want)(?: me)?(?: the| this| that| a)? (?:movie|film|it|one|version)(?: please)?", key))
+            or bool(re.fullmatch(r"(?:another|other|different|better|new) (?:version|quality)(?: please)?", key))
+            or key in {"i want it", "i need it", "i want this film", "i want this movie", "i need this film", "i need this movie"})
+
+
 def valid_reason(reason: str) -> bool:
     key = normalize(reason)
-    if not key or key in _GENERIC or len(reason)>120 or "\n" in reason or reason.startswith("/"):
+    if generic_reason(reason) or len(reason)>120 or "\n" in reason or reason.startswith("/"):
         return False
     spec = parse_request("Example (2020) — " + reason)
     # Recognized attributes or a meaningful free-form problem/requirement.
@@ -195,7 +203,7 @@ def valid_reason(reason: str) -> bool:
     return bool(ISSUE.search(key) or re.search(
         r"\b(?:dolby(?: vision| atmos)?|atmos|aac|dts|hdr10|stereo|mono|surround|"
         r"5 1|7 1|black and white|colorized|colourised|aspect ratio|16 9|4 3|"
-        r"commentary|audio description|descriptive audio|closed captions|"
+        r"commentary|audio description|descriptive audio|closed captions|open matte|workprint|festival (?:cut|version)|alternate (?:cut|ending)|restoration|"
         r"part [2-9]|disc [2-9]|wrong (?:cut|version)|missing (?:scenes|ending|intro)|"
         r"without (?:hardcoded|burned in|subtitles)|hardcoded subtitles|"
         r"original language|original cut|theatrical version|restored version)\b", key))
@@ -238,7 +246,7 @@ async def assess(ctx, text: str) -> Decision:
     # Generic phrases cannot be used as a "version" escape hatch.
     text = str(text or "").strip()
     head, sep, reason = text.partition(" — ")
-    if sep and not valid_reason(reason):
+    if sep and generic_reason(reason):
         text = head
     spec = parse_request(text)
     if not ctx.ready:

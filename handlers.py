@@ -2018,7 +2018,7 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
         q=getattr(sess,"requested_quality",None)
         if not q:await cb.answer("Search again.",show_alert=True);return
         fid,title,year=sess.film
-        query=title+(f" ({year})" if year else "")+" — "+q
+        query=sess.query if sess.year_relaxed else title+(f" ({year})" if year else "")+" — "+q
         req_sess=Session(uid,query,"none",[],qkey=_film_request_key(query),group=sess.group)
         await _request(ctx,client,cb,req_sess,sess.group);return
     elif head == "qa" and arg=="all" and sess.film:

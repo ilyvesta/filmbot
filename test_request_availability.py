@@ -41,6 +41,8 @@ class RequestPolicy(RequestFixture):
         await self.check("The Example (2020)", "available", f)
         await self.check("Example 2021", "allow")
         await self.check("Example — please", "available", f)
+        await self.check("Example — festival cut", "allow")
+        await self.check("Example — a special archival print", "allow")
         await self.check("please add Example", "available", f)
         await self.check("Example please", "available", f)
         await self.check("Exampel", "allow") # don't suppress a different title on a typo guess
@@ -117,7 +119,7 @@ class RequestPolicy(RequestFixture):
 
     async def test_reason_and_literal_words(self):
         for reason in ("1080p", "Hindi audio", "English subtitles", "MP4", "file won't download",
-                       "smaller file", "Dolby Atmos", "director's cut"):
+                       "smaller file", "Dolby Atmos", "director's cut", "open matte"):
             self.assertTrue(valid_reason(reason),reason)
         for reason in ("please", "different version", "send me the movie", "I want this film",
                        "request", "better quality", "another version please"):
