@@ -6,6 +6,7 @@ instead respect an approved retirement, even if the source was recreated.
 import logging
 from index import film_id
 from normalize import normalize
+from film_rules import reviewed_year_alias
 
 log = logging.getLogger(__name__)
 
@@ -35,6 +36,17 @@ async def resolve_parsed_identity(ctx, title, year):
     if target is None:
         log.warning("Unresolved retirement for film %s; preserving parsed identity", key)
         return key, title, year
+    # Only a reviewed, exact alternate-year identity; explicit admin routes,
+    # locks and retirement records take precedence. Do not create a destination.
+    if target == key and key not in manual and key not in locks and key not in links:
+        alias = reviewed_year_alias(title, year)
+        if alias:
+            canonical = film_id(normalize(alias[0]), alias[1])
+            if canonical not in manual and canonical not in locks and canonical not in links:
+                row = await ctx.store.get_film(canonical)
+                if (row and row.get("n", 0) > 0 and normalize(row.get("title")) == normalize(alias[0])
+                        and row.get("year") == alias[1]):
+                    return canonical, row["title"], row["year"]
     if target in locks:
         return target, *locks[target]
     if target != key:

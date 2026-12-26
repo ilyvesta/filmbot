@@ -86,6 +86,31 @@ class RepairPolicy(unittest.TestCase):
         old=film("BM Links Joseph",2018)
         self.assertIsNone(proposed_prefix_move(old,file("a",old,"@BM_Links.Joseph.2018.720p.mkv",cap="Joseph (2018)"),{})[0])
 
+    def test_hurt_locker_explicit_2009_alias_with_caption_requires_existing_video(self):
+        from film_repair import proposed_prefix_move
+        s=film("| The Hurt Locker",2009,n=2)
+        d=file("a",s,"| The Hurt Locker (2009) 480p [Hindi+English] BluRay.mkv",cap="The Hurt Locker (2009)")
+        a,why=proposed_prefix_move(s,d,{})
+        self.assertIsNone(why)
+        self.assertEqual(a["target"],fid("The Hurt Locker",2008))
+        self.assertTrue(a["require_video_evidence"])
+        self.assertIsNone(proposed_prefix_move(s,dict(d,cap="Different Film (2009)"),{})[0])
+        self.assertIsNone(proposed_prefix_move(s,dict(d,n="The Hurt Locker 2010 720p.mkv"),{})[0])
+        self.assertIsNone(proposed_prefix_move(dict(s,locked=True),d,{})[0])
+        other=film("Unrelated Film",2009)
+        self.assertIsNone(proposed_prefix_move(other,file("b",other,"Unrelated Film 2009 720p.mkv"),{})[0])
+
+    def test_hurt_locker_film_pok_compound_caption(self):
+        from film_repair import proposed_prefix_move,HURT_SOURCE_IDS
+        s=film("Film pok The Hurt Locker",2008)
+        d=file("a",s,"Film_pok.The.Hurt.Locker.2008.720p.BluRay.mp4",cap="[HM].Film_pok.The.Hurt.Locker.2008.720p.BluRay.mp4")
+        a,why=proposed_prefix_move(s,d,{})
+        self.assertIsNone(why);self.assertEqual(a["target"],fid("The Hurt Locker",2008))
+        self.assertIn(s["_id"],HURT_SOURCE_IDS)
+        self.assertNotIn(fid("The Hurt Locker",2008),HURT_SOURCE_IDS)
+        self.assertEqual(len(HURT_SOURCE_IDS),4)
+        self.assertIsNone(proposed_prefix_move(s,dict(d,cap="[HM].Film_pok.Different.Film.2008.720p.mp4"),{})[0])
+
     def test_promo_and_safe_redirect(self):
         s=film("@WMR Annabelle",2014)
         f=file("a",s,"@WMR_Annabelle_2014_720p.mkv")

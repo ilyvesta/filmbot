@@ -232,9 +232,37 @@ _RELEASE_CUE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:19\d{2}|20\d{2}|\d{3,4}p|4k|x
 # Verified by the read-only December prefix followup. These are anchored
 # uploader forms only: do not generalize to bare Movie or language words.
 _FOLLOWUP_PREFIX = re.compile(r"(?i)^\s*(?:@Cine[._ -]+Beacon[ ._-]+|@?Film_Corner_Tg[ ._-]+|@MOHLK_MG[\s_]*\|[\s_]*)")
+# Distinctive source delimiters observed in the Hurt Locker audit. GC is
+# short, so require a dated release AND technical evidence; never strip GC
+# followed by an ordinary space. Infotainment_ has dated extension-only files.
+_DATED_PREFIX_YEAR = re.compile(r"(?<![A-Za-z0-9])(?:19|20)\d{2}(?![A-Za-z0-9])")
+_PREFIX_TECH = re.compile(r"(?i)(?<![A-Za-z0-9])(?:\d{3,4}p|4k|x26[45]|h26[45]|hevc|bluray|hdrip|dvdrip|web[ ._-]?(?:dl|rip)|brrip|bdrip)(?![A-Za-z0-9])")
+_GC_PROMO = re.compile(r"(?i)^\s*GC[_.]+")
+_INFOTAINMENT_PROMO = re.compile(r"(?i)^\s*Infotainment_+")
+_FILM_POK_PROMO = re.compile(r"(?i)^\s*(?:\[HM\][._ ]+)?Film_pok[.]+")
+_PIPE_PROMO = re.compile(r"^\s*\|[ \t_.]+")
+def reviewed_bare_prefix(name):
+    for pattern in (_GC_PROMO, _INFOTAINMENT_PROMO, _FILM_POK_PROMO, _PIPE_PROMO):
+        m = pattern.match(name or "")
+        if not m:
+            continue
+        rest = name[m.end():]
+        if not _DATED_PREFIX_YEAR.search(rest):
+            continue
+        tech = _PREFIX_TECH.search(rest)
+        ext = rest.rsplit(".", 1)[-1].casefold() if "." in rest else ""
+        if tech or (pattern is _INFOTAINMENT_PROMO and ext in VIDEO_EXTS):
+            return m
+    return None
+
 def reviewed_followup_prefix(name):
     m=_FOLLOWUP_PREFIX.match(name or "")
-    return m if m and _RELEASE_CUE.search(name[m.end():]) else None
+    if m and _RELEASE_CUE.search(name[m.end():]):
+        return m
+    # Only the specific reviewed Film_pok caption form is eligible here.
+    if _FILM_POK_PROMO.match(name or ""):
+        return reviewed_bare_prefix(name)
+    return None
 
 _RARBG_SUFFIX = re.compile(r"(?i)(?<![A-Za-z0-9])R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]+G(?=\s*[\])}]?\s*$)")
 _GLUED_TECH_YEAR = re.compile(r"(?i)(?<!\d)((?:19|20)\d{2})(?=(?:2160|1440|1080|720|576|480|360)p\b|(?:BDRip|BRRip|BluRay|WEBRip|WEB[ ._-]?DL|HDRip|Extended|Remastered|Unrated)\b)")
@@ -270,6 +298,9 @@ _RECOVERY_PROMO_HANDLE = re.compile(
 def strip_audited_prefix(name: str) -> str:
     for _ in range(4):
         headed = _AUDITED_HEADER.sub("", name)
+        bare = reviewed_bare_prefix(headed)
+        if bare:
+            headed = headed[bare.end():]
         verified = _RECOVERY_PROMO_HANDLE.match(headed)
         if verified and _RELEASE_CUE.search(headed[verified.end():]):
             headed = headed[verified.end():]

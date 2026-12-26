@@ -22,6 +22,7 @@ from parse import (_AUDITED_HANDLE, _TECH_TITLE, parse_filename, parse_best,
                    strip_custom_promos, is_junk, VIDEO_EXTS, SUB_EXTS, caption_evidence, strip_audited_prefix, reviewed_followup_prefix)
 from store import FileRec, _doc
 from film_identity import read_manifest, source_digest, verified_source, MAX_SOURCE_FILES
+from film_rules import reviewed_year_alias
 
 log = logging.getLogger(__name__)
 STATE = "film-v6-repair"
@@ -37,9 +38,12 @@ def fingerprint(cfg, mappings):
 
 TARGETED_SCOPES=("aliases","timestamps","promos","targeted")
 PREFIX_SCOPE="prefix-audit"
+HURT_SCOPE="hurt-locker"
+PREFIX_SCOPES=(PREFIX_SCOPE,HURT_SCOPE)
+HURT_SOURCE_IDS=tuple(film_id(normalize(t),y) for t,y in (("Infotainment The Hurt Locker",2008),("GC The Hurt Locker",2008),("Film pok The Hurt Locker",2008),("The Hurt Locker",2009)))
 # Candidate source labels observed in live catalogue rows. These are only a
 # scan filter; they are NEVER sufficient to authorize a title change.
-PREFIX_TITLE_QUERY=r"^(?:@|[|]|(?:B|I M D B|Channel|Telegram|Tg|Join|BM Links|Cinema Beacon|Cine Beacon|Film Corner Tg|MOHLK MG|R A R B G|RARBG|Tamilrockers|Tamil|Telugu|Malayalam|Kannada|Hindi|X265|MJ Linkz|Linkz|Links|Mallu Movies|Movies|MC 4U|Mc South|C V|Company|New|Moviez|Team HDT|Movie Bazar|Ali 786|Adult MovieX|MM|FBM|Gx Movies|OMKV Movies|E4E|WMR|CK|CC|MoviezzClub|ML|TM LMO|Cinematic world|Mc Media|Horror Box|Rarefilms|PM Linkz|TamilDubbed|DVDD World|Moviez Time|SF Links|cinemaathattakam chanel|a2z moviez|Movies Trigger|Mallu Rockers|bb movie|Sinhala Movies|CinemaBucket|PM Mallu|ACF movies|mw linkz|mv pd|cb linkz|hezz movies|cb links|pm old|movie collectionx|cinema villa|c4 villa|mmmoviemaniac|cinema petty|mc bollywood|mc linkzz|telugupalaka ht|yt movies|gd cs|f khj|movie fanatics|tamilmv live|cinemagramz new|country fellows|el chats|fp mg|mm all|mt new|pf hw|pm tamil|swm links|uhd moviess)(?:[ ._-]|$))"
+PREFIX_TITLE_QUERY=r"^(?:@|[|]|The Hurt Locker$|(?:Infotainment|GC|Film pok|B|I M D B|Channel|Telegram|Tg|Join|BM Links|Cinema Beacon|Cine Beacon|Film Corner Tg|MOHLK MG|R A R B G|RARBG|Tamilrockers|Tamil|Telugu|Malayalam|Kannada|Hindi|X265|MJ Linkz|Linkz|Links|Mallu Movies|Movies|MC 4U|Mc South|C V|Company|New|Moviez|Team HDT|Movie Bazar|Ali 786|Adult MovieX|MM|FBM|Gx Movies|OMKV Movies|E4E|WMR|CK|CC|MoviezzClub|ML|TM LMO|Cinematic world|Mc Media|Horror Box|Rarefilms|PM Linkz|TamilDubbed|DVDD World|Moviez Time|SF Links|cinemaathattakam chanel|a2z moviez|Movies Trigger|Mallu Rockers|bb movie|Sinhala Movies|CinemaBucket|PM Mallu|ACF movies|mw linkz|mv pd|cb linkz|hezz movies|cb links|pm old|movie collectionx|cinema villa|c4 villa|mmmoviemaniac|cinema petty|mc bollywood|mc linkzz|telugupalaka ht|yt movies|gd cs|f khj|movie fanatics|tamilmv live|cinemagramz new|country fellows|el chats|fp mg|mm all|mt new|pf hw|pm tamil|swm links|uhd moviess)(?:[ ._-]|$))"
 TARGETED_PATH=Path(__file__).with_name("targeted-movie-repairs.json")
 
 def targeted_rows(scope):
@@ -65,10 +69,10 @@ def targeted_rows(scope):
     return rows
 
 def policy_fingerprint(cfg,mappings,scope=None):
-    if scope==PREFIX_SCOPE:
+    if scope in PREFIX_SCOPES:
         # A new parser or policy cannot reuse old approval evidence.
-        version=[hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),hashlib.sha256(Path(__file__).with_name("parse.py").read_bytes()).hexdigest()]
-        return fingerprint(cfg,{"prefix-audit":version})
+        version=[hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),hashlib.sha256(Path(__file__).with_name("parse.py").read_bytes()).hexdigest(),hashlib.sha256(Path(__file__).with_name("film_rules.py").read_bytes()).hexdigest()]
+        return fingerprint(cfg,{scope:version})
     if scope not in TARGETED_SCOPES: return fingerprint(cfg,mappings)
     return fingerprint(cfg,{"identity":mappings,"targeted":targeted_rows(scope)})
 
@@ -146,7 +150,9 @@ def matching_followup_caption(raw,p,cap,cfg):
     agreeing=0
     for line in lines:
         # Cosmetic markup around title labels and standalone decorative lines.
-        line=re.sub(r"^[^\w@]+|[^\w)\]@]+$","",line).strip()
+        # Preserve a verified compound uploader delimiter (e.g. [HM].Film_pok.).
+        if not reviewed_followup_prefix(line):
+            line=re.sub(r"^[^\w@]+|[^\w)\]@]+$","",line).strip()
         if not line:continue
         if re.fullmatch(r"(?i)(?:@\w+|(?:https?://)?(?:t\.me|telegram\.me)/[\w+/-]+)",line):continue
         if re.fullmatch(r"(?i)(?:join|subscribe|follow|uploaded by|powered by)\s+@\w+",line):continue
@@ -164,11 +170,38 @@ def matching_followup_caption(raw,p,cap,cfg):
         agreeing+=1
     return agreeing>0
 
+def proposed_reviewed_year_move(source,doc,cfg):
+    """One explicit release-year alias; never apply a general +/- one-year rule."""
+    alias=reviewed_year_alias(source.get("t"),source.get("y"))
+    if not alias or source["_id"]!=film_id(normalize(source.get("t")),source.get("y")):
+        return None,"unreviewed_year_alias"
+    if source.get("locked") or str(doc.get("x") or "").lower() not in VIDEO_EXTS:
+        return None,"caption_extension_or_lock"
+    opts={"promos":cfg.get("custom_promos") or [],"rules":cfg.get("parser_rules")}
+    p=parse_filename(doc.get("n") or "",**opts)
+    if (p.kind!="movie" or is_junk(p.title) or normalize(p.title)!=normalize(alias[0])
+            or p.year!=source.get("y") or (p.ext or "").lower() not in VIDEO_EXTS):
+        return None,"year_or_media_review"
+    if doc.get("cap"):
+        cap=str(doc["cap"])
+        lines=caption_evidence(cap).splitlines()
+        if len(cap)>2048 or not lines:
+            return None,"caption_extension_or_lock"
+        for line in lines:
+            other=parse_filename(re.sub(r"(?i)^(?:movie(?: name| title)?|film(?: name| title)?|file name|filename|title)\s*:\s*","",line),**opts)
+            if (other.kind!="movie" or normalize(other.title)!=normalize(alias[0])
+                    or other.year!=source.get("y")):
+                return None,"caption_extension_or_lock"
+    return {"uid":doc["_id"],"digest":source_digest([doc]),"target":film_id(normalize(alias[0]),alias[1]),
+            "title":alias[0],"year":alias[1],"require_existing":True,"require_video_evidence":True},None
+
 def proposed_prefix_move(source,doc,cfg):
     """Only an observed removed filename prefix may explain the stored title.
     Exact dated source and existing dated destination; no new identities.
     The entire file group must independently agree before previewing any move.
     """
+    if reviewed_year_alias(source.get("t"),source.get("y")):
+        return proposed_reviewed_year_move(source,doc,cfg)
     raw=doc.get("n") or ""
     cleaned=strip_audited_prefix(raw)
     if cleaned==raw or not cleaned or not raw.endswith(cleaned):
@@ -351,7 +384,7 @@ async def preview(ctx,client,cfg,mappings,status,plan=None,scope=None):
               "group_applied":0,"applied":0,"held":0,"checked":0,"files":0,"skips":0,
               "proposed":0,"reasons":{},"cursor":None,"phase":"films"}
         await save(db,plan)
-    prefix_only=plan.get("scope")==PREFIX_SCOPE
+    prefix_only=plan.get("scope") in PREFIX_SCOPES
     plan["status"]="scanning"
     await checkpoint(db,plan)
     def hold(reason,n=1):
@@ -371,7 +404,9 @@ async def preview(ctx,client,cfg,mappings,status,plan=None,scope=None):
         if getattr(ctx,"filmrepair_stop",False):
             plan["status"]="scan_paused"; await checkpoint(db,plan); return plan
         query={"_id":{"$gt":plan["cursor"]}} if plan["cursor"] is not None else {}
-        if prefix_only: query["t"]={"$regex":PREFIX_TITLE_QUERY,"$options":"i"}
+        if plan.get("scope")==HURT_SCOPE:
+            query["_id"]={"$in":list(HURT_SOURCE_IDS),**query.get("_id",{})}
+        elif prefix_only: query["t"]={"$regex":PREFIX_TITLE_QUERY,"$options":"i"}
         sources=[d async for d in db.films.find(query).sort("_id",1).limit(PAGE_SIZE)]
         if not sources:
             plan["phase"]="done" if prefix_only else "skips"; plan["cursor"]=None; await checkpoint(db,plan); break
@@ -645,7 +680,7 @@ async def run_apply(ctx,client,plan,cfg,status):
                     if (not same_identity(live,s["t"],s.get("y")) or live.get("locked")
                             or (group["digest"] is not None and (len(rows)>MAX_SOURCE_FILES or source_digest(rows)!=group["digest"]))):
                         plan["held"]+=len(group["actions"]); plan["pos"]+=1; await checkpoint(db,plan); continue
-                if plan.get("scope")==PREFIX_SCOPE and not await target_valid(db,group["actions"][0],require_existing=True):
+                if plan.get("scope") in PREFIX_SCOPES and not await target_valid(db,group["actions"][0],require_existing=True):
                     plan["held"]+=len(group["actions"]); plan["pos"]+=1; await checkpoint(db,plan); continue
                 plan["started"]=True; await checkpoint(db,plan)
             if plan["item"]<len(group["actions"]):
@@ -745,17 +780,17 @@ async def command(ctx,client,args,say):
             log.exception("Catalogue audit failed")
             await _edit(status,"Catalogue audit could not complete. No writes performed.",None)
         return
-    if action not in ("preview","apply","resume",PREFIX_SCOPE,*TARGETED_SCOPES):
-        await say("/filmrepair targeted · /filmrepair aliases · /filmrepair timestamps · /filmrepair promos · /filmrepair prefix-audit · /filmrepair all · /filmrepair apply TOKEN · /filmrepair resume · /filmrepair status · /filmrepair stop · /filmrepair discard"); return
+    if action not in ("preview","apply","resume",*PREFIX_SCOPES,*TARGETED_SCOPES):
+        await say("/filmrepair targeted · /filmrepair aliases · /filmrepair timestamps · /filmrepair promos · /filmrepair prefix-audit · /filmrepair hurt-locker · /filmrepair all · /filmrepair apply TOKEN · /filmrepair resume · /filmrepair status · /filmrepair stop · /filmrepair discard"); return
     ctx.maintenance="filmrepair"; ctx.filmrepair_stop=False
     try:
         cfg=await ctx.store.settings(); mappings=read_manifest()
-        if action in ("preview",PREFIX_SCOPE) or action in TARGETED_SCOPES:
+        if action in ("preview",*PREFIX_SCOPES) or action in TARGETED_SCOPES:
             if plan and plan["status"] in ("applying","paused"):
                 await say("Existing approved repair; /filmrepair resume first."); return
             await clear_plan(db,plan)
             status=await say("Preparing targeted evidence preview…" if action in TARGETED_SCOPES else "Preparing full catalogue preview…")
-            plan=await preview_targeted(ctx,cfg,mappings,action) if action in TARGETED_SCOPES else await preview(ctx,client,cfg,mappings,status,scope=PREFIX_SCOPE if action==PREFIX_SCOPE else None)
+            plan=await preview_targeted(ctx,cfg,mappings,action) if action in TARGETED_SCOPES else await preview(ctx,client,cfg,mappings,status,scope=action if action in PREFIX_SCOPES else None)
             await _edit(status,summary(plan),None); return
         if action=="resume" and plan and plan["status"] in ("scanning","scan_paused"):
             if plan["config"]!=policy_fingerprint(cfg,mappings,plan.get("scope")):

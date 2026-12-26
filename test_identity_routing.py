@@ -44,6 +44,17 @@ class IdentityRoutingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await resolve_parsed_identity(ctx,"Film Alias",2000),(source,"Manual Film",2001))
         ctx.store.get_film.assert_not_awaited()
 
+    async def test_verified_hurt_locker_regional_year_routes_only_to_live_target(self):
+        source=ident("The Hurt Locker",2009)
+        target=ident("The Hurt Locker",2008)
+        rows={target:{"title":"The Hurt Locker","year":2008,"n":33}}
+        self.assertEqual(await resolve_parsed_identity(self.ctx({},rows),"| The Hurt Locker",2009),(target,"The Hurt Locker",2008))
+        self.assertEqual(await resolve_parsed_identity(self.ctx({}),"The Hurt Locker",2009),(source,"The Hurt Locker",2009))
+        self.assertEqual(await resolve_parsed_identity(self.ctx({},rows,locks={source:("The Hurt Locker",2009)}),"The Hurt Locker",2009),(source,"The Hurt Locker",2009))
+        ctx=self.ctx({},rows)
+        self.assertEqual(await resolve_parsed_identity(ctx,"Other Film",2009),(ident("Other Film",2009),"Other Film",2009))
+        ctx.store.get_film.assert_not_awaited()
+
     async def test_new_identity_no_database_lookup(self):
         ctx=self.ctx({})
         self.assertEqual(await resolve_parsed_identity(ctx,"Ordinary Film",2000),
@@ -259,6 +270,26 @@ class LiveRecoveryHandleTests(unittest.TestCase):
         for raw in ("MW Linkz 2020 720p.mkv", "Movie Fanatics 2020 720p.mkv",
                     "@mw_linkz Title.mkv", "@mw_linkz_unknown Title 2020 720p.mkv",
                     "@unknown_handle Title 2020 720p.mkv", "@MOHLK_MG_The_Title_2020_720p.mkv"):
+            with self.subTest(raw=raw):
+                self.assertEqual(strip_audited_prefix(raw),raw)
+
+class HurtLockerPrefixTests(unittest.TestCase):
+    def test_corroborated_bare_delimiters(self):
+        for raw,title,year in [
+            ("Infotainment_The Hurt Locker (2008) English.MKV","The Hurt Locker",2008),
+            ("Infotainment_Pete's Dragon 2016.MKV","Pete's Dragon",2016),
+            ("GC_The_Hurt_Locker_2008_720p_BluRay.mkv","The Hurt Locker",2008),
+            ("GC.Blackstock.Boneyard.2021.720p.WEBRip.mkv","Blackstock Boneyard",2021),
+            ("Film_pok.The.Hurt.Locker.2008.720p.BluRay.mp4","The Hurt Locker",2008),
+            ("[HM].Film_pok.The.Hurt.Locker.2008.720p.BluRay.mp4","The Hurt Locker",2008),
+            ("| The Hurt Locker (2009) 480p [Hindi+English] BluRay.mkv","The Hurt Locker",2009),
+        ]:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((p.title.casefold(),p.year),(title.casefold(),year))
+    def test_bare_words_remain_untouched(self):
+        from parse import strip_audited_prefix
+        for raw in ("GC Story 2008 720p.mkv","GC_Story_2008.mkv","Infotainment Story 2008 720p.mkv","Infotainment_Story.mkv","Film pok Story 2008 720p.mkv","| Story.mkv"):
             with self.subTest(raw=raw):
                 self.assertEqual(strip_audited_prefix(raw),raw)
 

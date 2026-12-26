@@ -33,3 +33,12 @@ def stored_rules(raw):
     r = clean_rules(raw)
     r['exceptions'] = [{'filename': k, 'title': v[0], 'year': v[1]} for k, v in r['exceptions'].items()]
     return r
+
+
+# Verified alternate release-region year; never generalize to adjacent years.
+# AFI Movie Club identifies this film as 2008; AFI Catalog documents its 2009 US release.
+def reviewed_year_alias(title, year):
+    from normalize import normalize
+    if year == 2009 and normalize(title) == "the hurt locker":
+        return "The Hurt Locker", 2008
+    return None
