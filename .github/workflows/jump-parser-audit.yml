@@ -1,0 +1,28 @@
+name: Film stratified jump audit (read only)
+on:
+  push:
+    branches: [film-jump-audit-20261226]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest test_jump_parser_audit -v
+      - name: Load immutable deployed parser
+        run: |
+          git fetch --depth=1 origin b5afc3b796ad1b0ebb1ec2222ceda0a1c56d7673
+          git show b5afc3b796ad1b0ebb1ec2222ceda0a1c56d7673:parse.py > "$RUNNER_TEMP/deployed_parse.py"
+      - name: Read spread catalogue sample and complete small groups
+        env:
+          FILM_MONGO_URI: ${{ secrets.FILM_MONGO_URI }}
+          FILM_DB: ${{ secrets.FILM_DB }}
+          PRODUCTION_PARSE_PATH: ${{ runner.temp }}/deployed_parse.py
+        run: python tools/jump_parser_audit.py
