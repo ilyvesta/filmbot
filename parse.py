@@ -258,17 +258,31 @@ def reviewed_bare_prefix(name):
 # Widely separated live samples corroborated these exact encoded domain
 # labels. They use literal dots or underscores, not a space-delimited guess.
 _REVIEWED_DOMAIN = re.compile(
-    r"(?i)^\s*www[._](?:1tamilmv[._](?:art|pw|one|vin|email|nl|org|live|pro|space)"
-    r"|tamilmv[._](?:city|bid|mx)|moviezcorner[._]ga|tamilrockers[._]by)"
+    r"(?i)^\s*www[._](?:1tamilmv[._](?:art|bar|cc|cloud|email|fans|fun|golf|guru|live|mx|nl|one|org|pro|pw|sbs|space|team|us|vin|work)"
+    r"|2movierulz[._](?:gs)"
+    r"|4movierulz[._](?:ag)"
+    r"|6movierulz[._](?:com)"
+    r"|7movierulz[._](?:cc|sh)"
+    r"|cpasbien[._](?:com)"
+    r"|dvdwap[._](?:com)"
+    r"|dvdwo[._](?:pw|site)"
+    r"|htpmovies[._](?:org)"
+    r"|malayalamdubbed[._](?:ml)"
+    r"|movcr[._](?:st|to)"
+    r"|moviezcorner[._](?:ga)"
+    r"|tamilblasters[._](?:bid|bz|eu|me|one|party|pl|re|top|uk|wf|ws)"
+    r"|tamilmv[._](?:bid|city|io|mx)"
+    r"|tamilrockers[._](?:at|by|com|lv|to|ws)"
+    r"|x265lk[._](?:com))"
     r"(?=[\s._:|+-])[\s._:|+-]+"
 )
-_REVIEWED_JOINED_LABEL = re.compile(r"(?i)^\s*(?:NewRelease[._]+|Movie_Fanatics_+|Vaker_Media_+|Troll_movies_+|Cinema_kottaka[\s._]+|Moviez_India[._]+|Emp_official_+)")
-_REVIEWED_SHORT_LABEL = re.compile(r"(?i)^\s*(?:MM[._]+|CG_+|DSG[.]+)")
-_REVIEWED_AT_UNDERSCORE = re.compile(r"(?i)^[\s_|]*@(?:CVM|Jesseverse)_+")
+_REVIEWED_JOINED_LABEL = re.compile(r"(?i)^\s*(?:NewRelease(?:[._]+|\s+[-–—:|]\s+)|DVDWO_+|DVDWORLD_+|MoviesClub_+|Movie_Fanatics_+|Vaker_Media_+|Troll_movies_+|Cinema_kottaka[\s._]+|Moviez_India[._]+|Emp_official_+)")
+_REVIEWED_SHORT_LABEL = re.compile(r"(?i)^\s*(?:MM[._]+|CG_+|DSG[.]+|FL_+|MF_+(?!(?:mixsouth|mixdub)(?:[\s._-]|$))|CB_+(?!link[sz](?:[\s._-]|$))|MC[._]+(?!(?:4u|south|media|archives|linkzz|bollywood)(?:[\s._-]|$))|MW_+(?!link[sz](?:[\s._-]|$))|WML[._]+)")
+_REVIEWED_AT_UNDERSCORE = re.compile(r"(?i)^[\s_|]*@(?:CVM|Jesseverse|OB|GC|Kande76)_+")
 _REVIEWED_KDG = re.compile(r"(?i)^\s*KDG_+")
 # Multi-film independent evidence from the targeted follow-up to the jump audit.
 _TARGETED_TAGGED_PROMO = re.compile(
-    r"(?i)^[\s_|]*@(?:troll_movies|cinema_kottaka|moviez_india|kdash_movies|and_flix|cinimaa_in|tr_malayalam|emp_official)"
+    r"(?i)^[\s_|]*@(?:troll_movies|cinema_kottaka|moviez_india|kdash_movies|and_flix|cinimaa_in|tr_malayalam|emp_official|le_mas|tmw_ch)"
     r"(?=[\s._:|+-])[\s._:|+-]+"
 )
 _PREFIX_KMOVIE = re.compile(r"(?i)(?<![A-Za-z0-9])Kmovie(?![A-Za-z0-9])")

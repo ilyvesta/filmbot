@@ -360,5 +360,85 @@ class StratifiedAuditRegressions(unittest.TestCase):
                 self.assertEqual((p.kind,normalize(p.title),p.episode),("series",normalize(t),e))
         self.assertEqual(parse_filename("E4 2020 720p.mkv").kind,"movie")
 
+class DeepScatterAuditRegressions(unittest.TestCase):
+    def test_corroborated_domain_and_uploader_examples(self):
+        for raw,title,year in [
+            ("www_TamilBlasters_bid_Maanaadu_2021_Tamil_720p_HQ_HD_AVC_x264_AAC.mkv","Maanaadu",2021),
+            ("www_7MovieRulz_cc_Eakam_2021_720p_Telugu_HQ_HDRip_HEVC_DD+_5_1_192Kbps.mkv","Eakam",2021),
+            ("www_TamilBlasters_uk_Cinemakaran_2021_Tamil_HD_AVC_x264_AAC_400MB.mkv","Cinemakaran",2021),
+            ("www_MovCr_st_The_Captain_2019_720p_BDRip_x264_DD5_1_Hin_ENG_1_1GB.mkv","The Captain",2019),
+            ("www_DVDWap_Com_Swarna_Kaduva_2016.mkv","Swarna Kaduva",2016),
+            ("www_Tamilblasters_wf_The_Hunger_Games_2012_BDRip_x264_Org_Audios.mkv","The Hunger Games",2012),
+            ("www.TamilMV.io_Dhruva_2016_Telugu_HDRip_200MB_x264_MP3.mkv","Dhruva",2016),
+            ("www_TamilBlasters_eu_Back_Packers_2021_Malayalam_HQ_HDRip_AAC_400MB.mkv","Back Packers",2021),
+            ("www_1TamilMV_mx_KALA_2021_Telugu_Org_Vers_HDRip_720p_HEVC_AAC_700MB.mkv","Kala",2021),
+            ("www_1TamilMV_guru_Parinayam_2021_Telugu_Org_Vers_HDRip_700MB_x264.mkv","Parinayam",2021),
+            ("www_1TamilMV_golf_Akhanda_2021_Telugu_HQ_HDRip_400MB_x264_AAC_ESub.mkv","Akhanda",2021),
+            ("www_TamilBlasters_re_Occupation_Rainfall_2020_1080p_HDRip_x264_Tamil.mkv","Occupation Rainfall",2020),
+            ("www.TamilRockers.lv_Maanagaram_2017_[HDRip_x264_400MB_Tamil].mkv","Maanagaram",2017),
+            ("www_TamilBlasters_pl_Uppena_2021_Telugu_720p_WEB_HDRip_x265_HEVC.mkv","Uppena",2021),
+            ("www.x265lk.com.Veer.Zaara.2004.Hindi.720p.BRrip.x265.HEVC.mkv","Veer Zaara",2004),
+            ("www_malayalamdubbed_ml_Pranayathil_Uzhappunnathu_Engane_2012_mlylm.mp4","Pranayathil Uzhappunnathu Engane",2012),
+            ("www_TamilBlasters_ws_The_Hangover_2009_720p_BDRip_Tamil_+_Hindi.mkv","The Hangover",2009),
+            ("www_1TamilMV_team_Odela_Railway_Station_2021_Telugu_HQ_HDRip_400MB.mkv","Odela Railway Station",2021),
+            ("www_TamilRockers_to_Dhoom_3_2013_Tamil_Hin_Tel_Eng_720p_BDRip_1.mkv","Dhoom 3",2013),
+            ("www_TamilBlasters_bz_Pudhukottaiyilirundhu_Saravanan_2003_Tamil.avi","Pudhukottaiyilirundhu Saravanan",2003),
+            ("www_TamilRockers_ws_Chellamae_2004_Tamil_HDRip_x264_700MB_ESubs.mkv","Chellamae",2004),
+            ("www_TamilBlasters_me_Ahaan_2019_Hindi_HDRip_x264_MP3_600MB_MSubs.mkv","Ahaan",2019),
+            ("www_TamilRockers_com_Paruthiveeran_2007_Tamil_HDRip_MP3_x264_1_4GB.mkv","Paruthiveeran",2007),
+            ("www_DVDWO_site_Vellithira_2003_Malayalam.mkv","Vellithira",2003),
+            ("www_1TamilMV_us_Aniyankunjum_Thannalayathu_2019_Malayalam_HDRip.mkv","Aniyankunjum Thannalayathu",2019),
+            ("www_DVDWO_pw_Venicile_Vyapari_2011.mp4","Venicile Vyapari",2011),
+            ("www_1TamilMv_fun_Osthe_2011_Tamil_HDRip_x264_400MB_MP3.mkv","Osthe",2011),
+            ("www_1TamilMV_bar_Tall_Girl_2019_HQ_HDRip_x264_Tam_+_Tel_+_Hin_450MB.mkv","Tall Girl",2019),
+            ("www_TamilBlasters_one_7aum_Arivu_2011_Tamil_Final_Version_1080p.mkv","7aum Arivu",2011),
+            ("www_1TamilMV_sbs_Malignant_2021_Tamil_HDRip_700MB_x264_HQ_Line_Aud.mkv","Malignant",2021),
+            ("www_4MovieRulz_ag_COLD_CASE_2021_Malayalam_HDRip_x264_AAC_400MB.mkv","Cold Case",2021),
+            ("www_7MovieRulz_sh_Love_You_Rachchu_2021_Kannada_HQ_HDRip_x264_MP3.mkv","Love You Rachchu",2021),
+            ("www_1TamilMV_fans_Writer_2021_Telugu_TRUE_WEB_DL_1080p_HQ_HEVC_UNTOUCHED.mp4","Writer",2021),
+            ("www.MovCr.to_Maryan_2013_Hindi_720p_HD_AVC_x264_1.1GB_Esubs.mkv","Maryan",2013),
+            ("www_TamilBlasters_top_Spider_Man_No_Way_Home_2021_English_HQ_DVDScr.mkv","Spider Man No Way Home",2021),
+            ("www_Tamilblasters_party_Madhuram_2021_1080p_HQ_HDRip_Tam_Tel_Hin.mkv","Madhuram",2021),
+            ("www_HTPMovies_org_Atithi_Devo_Bhava_2022_480p_WEBRip_x265_Telugu.mkv","Atithi Devo Bhava",2022),
+            ("www_TamilRockers_at_Thiri_2017_H.mkv","Thiri",2017),
+            ("www_1TamilMV_cc_Kingsman_The_Golden_Circle_2017_BR_Rip_x264_Tamil.mkv","Kingsman The Golden Circle",2017),
+            ("www_1TamilMV_cloud_Seththumaan_2022_HQ_HDRip_720p_HEVC_Tam_+_Tel.mkv","Seththumaan",2022),
+            ("www_1TamilMV_work_Free_Guy_2021_BluRay_720p_HEVC_Tam_Tel_Hin_Eng.mkv","Free Guy",2021),
+            ("www_2MovieRulz_gs_Hushaaru_2018_720p_Telugu_Proper_HDRip_x264_AAC.mkv","Hushaaru",2018),
+            ("www_6MovieRulz_com_KAITHI_2020 HDRip_Org_Auds_Malayalam_+_Tamil.mkv","Kaithi",2020),
+            ("www_Cpasbien_com_The_Sorcerer_And_The_White_Snake_2011_FRENCH_DVDRip.avi","The Sorcerer And The White Snake",2011),
+            ("@OB_The_Lord_Of_The_Rings_The_Return_of_the_King_2003_720p_BR_x265.mkv","The Lord Of The Rings The Return of the King",2003),
+            ("@GC_The_House_That_Would_Not_Die_1970_720p_BluRay_x264_AAC_YTS_MX.mp4","The House That Would Not Die",1970),
+            ("@Le_Mas Intolerable Cruelty (2003) 720p BluRay x264 YTS.mp4","Intolerable Cruelty",2003),
+            ("DVDWO_Aniyathipraavu_1997_MLYLM_SP_WEB_DL_720p_HEVC_AZR.mkv","Aniyathipraavu",1997),
+            ("DVDWORLD_Perumazhakkalam_2004_malayalam.mkv","Perumazhakkalam",2004),
+            ("FL_Shiddat 2021 Hindi .480p WEB-DL AAC DSNP x264 ESubs.mkv","Shiddat",2021),
+            ("MF_Riders_of_Justice_2020_720p_10bit_AMZN_WEB_DL_x265_2CH_HEVC_MPEG7.mkv","Riders of Justice",2020),
+            ("@TMW_CH Wolfwalkers (2020) 720p×264 ATVP WEB-DL.mp4","Wolfwalkers",2020),
+            ("@Kande76_The.King.2019.720p.WEB-DL.mp4","The King",2019),
+            ("CB_Vivaha_Bhojanambu_2021_HQ_HDRip_720p_HEVC_AAC_2_0_Tam_Tel_Kan.mkv","Vivaha Bhojanambu",2021),
+            ("MC_BIRIYAANI (2021) 720p  MALAYALAM HEVC.mkv","Biriyaani",2021),
+            ("MoviesClub_D_Railed_2018_UNCUT_480p_BluRay_Hollywood_Movie_Dual.mkv","D Railed",2018),
+            ("MW_Urumi.2011.Malayalam.DVDRip.mp4","Urumi",2011),
+            ("WML.Moana.2016.720p.BrRip.2CH.x265.HEVC-PSA.mkv","Moana",2016),
+            ("NewRelease - TIME TO DANCE (2021) Hindi HDRip - 400MB - x264.mkv","Time to Dance",2021),
+        ]:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+
+    def test_no_generic_domains_or_bare_acronyms(self):
+        from parse import strip_audited_prefix
+        for raw in (
+            "www_1TamilMV_unknownsuffix_Title_2020_720p.mkv",
+            "www_unregistered_com_Title_2020_720p.mkv",
+            "MC Story 2020 720p.mkv", "FL_2020_720p.mkv",
+            "CB_Linkz_Unknown_2020_720p.mkv", "MW_Linkz_Unknown_2020_720p.mkv",
+            "New Release - A Film 2020 720p.mkv", "DVD World 2020 720p.mkv",
+            "MC_4U_Unknown_2020_720p.mkv", "WML Title 2020 720p.mkv",
+        ):
+            with self.subTest(raw=raw):
+                self.assertEqual(strip_audited_prefix(raw),raw)
+
 if __name__ == "__main__":
     unittest.main()
