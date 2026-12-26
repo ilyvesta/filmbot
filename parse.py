@@ -255,6 +255,47 @@ def reviewed_bare_prefix(name):
             return m
     return None
 
+# Widely separated live samples corroborated these exact encoded domain
+# labels. They use literal dots or underscores, not a space-delimited guess.
+_REVIEWED_DOMAIN = re.compile(
+    r"(?i)^\s*www[._](?:1tamilmv[._](?:art|pw|one|vin|email|nl|org|live|pro|space)"
+    r"|tamilmv[._](?:city|bid|mx)|moviezcorner[._]ga|tamilrockers[._]by)"
+    r"(?=[\s._:|+-])[\s._:|+-]+"
+)
+_REVIEWED_JOINED_LABEL = re.compile(r"(?i)^\s*(?:NewRelease[._]+|Movie_Fanatics_+|Vaker_Media_+)")
+_REVIEWED_SHORT_LABEL = re.compile(r"(?i)^\s*(?:MM[._]+|CG_+|DSG[.]+)")
+_REVIEWED_AT_UNDERSCORE = re.compile(r"(?i)^[\s_|]*@(?:CVM|Jesseverse)_+")
+_REVIEWED_KDG = re.compile(r"(?i)^\s*KDG_+")
+_PREFIX_KMOVIE = re.compile(r"(?i)(?<![A-Za-z0-9])Kmovie(?![A-Za-z0-9])")
+_PREFIX_NO_TITLE = re.compile(r"(?i)^(?:(?:19|20)\d{2}|\d{3,4}p|x26[45]|hevc)(?![A-Za-z0-9])")
+
+def reviewed_jump_prefix(name):
+    for pattern in (_REVIEWED_DOMAIN,_REVIEWED_JOINED_LABEL,_REVIEWED_SHORT_LABEL,_REVIEWED_AT_UNDERSCORE,_REVIEWED_KDG):
+        m=pattern.match(name or "")
+        if not m:continue
+        rest=name[m.end():]
+        if not _DATED_PREFIX_YEAR.search(rest) or _PREFIX_NO_TITLE.match(rest):continue
+        tech=_PREFIX_TECH.search(rest)
+        ext=rest.rsplit(".",1)[-1].casefold() if "." in rest else ""
+        if pattern is _REVIEWED_SHORT_LABEL and not tech:continue
+        if pattern is _REVIEWED_KDG and not _PREFIX_KMOVIE.search(rest):continue
+        if tech or ext in VIDEO_EXTS|SUB_EXTS:return m
+    return None
+
+# A verified series-specific source can carry one-digit episode markers that
+# are otherwise ambiguous in movie filenames. Only normalize those markers
+# after this explicit header, not generic E4 tokens or trailing title numbers.
+_REVIEWED_SERIES_HEADER = re.compile(r"(?i)^\s*@(?:filmserial_korean\s*[-:|]\s*|F_KHJ[. _-]+)")
+_KNOWN_EP = re.compile(r"(?i)(?<![A-Za-z0-9])E\d{1,4}(?![A-Za-z0-9])")
+_SINGLE_KNOWN_EP = re.compile(r"(?i)(?<![A-Za-z0-9])E([1-9])(?![A-Za-z0-9])")
+
+def reviewed_series_filename(raw):
+    m=_REVIEWED_SERIES_HEADER.match(raw or "")
+    if not m:return None
+    rest=raw[m.end():]
+    if not _KNOWN_EP.search(rest):return None
+    return _SINGLE_KNOWN_EP.sub(r"E0\1",rest)
+
 def reviewed_followup_prefix(name):
     m=_FOLLOWUP_PREFIX.match(name or "")
     if m and _RELEASE_CUE.search(name[m.end():]):
@@ -308,6 +349,10 @@ def strip_audited_prefix(name: str) -> str:
         if observed and _RELEASE_CUE.search(headed[observed.end():]):
             headed = headed[observed.end():]
         cleaned = _AUDITED_LABEL.sub("", _AUDITED_HANDLE.sub("", headed))
+        # Longer pre-existing source labels always take precedence over short acronyms.
+        jumped = reviewed_jump_prefix(cleaned)
+        if jumped:
+            cleaned = cleaned[jumped.end():]
         followup = reviewed_followup_prefix(cleaned)
         if followup:
             cleaned = cleaned[followup.end():]
@@ -645,7 +690,8 @@ def parse_filename(raw: str, promos=(), rules=None) -> Parsed:
     (e.g. '[REC] (2007)')."""
     if _OPAQUE_CAMERA.fullmatch(re.sub(r"(?i)\.[a-z0-9]{2,4}$", "", raw.strip())):
         return Parsed(raw=raw, title="", ext=raw.rsplit(".", 1)[-1].upper() if "." in raw else None)
-    parsed = _parse(raw, _strip_promo(raw, promos=promos), rules)
+    series_name = reviewed_series_filename(raw)
+    parsed = _parse(raw, _strip_promo(series_name if series_name is not None else raw, promos=promos), rules)
     if not parsed.title:
         parsed = _parse(raw, raw, rules)
     from film_rules import title_exception

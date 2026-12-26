@@ -293,5 +293,52 @@ class HurtLockerPrefixTests(unittest.TestCase):
             with self.subTest(raw=raw):
                 self.assertEqual(strip_audited_prefix(raw),raw)
 
+class StratifiedAuditRegressions(unittest.TestCase):
+    def test_verified_filename_forms(self):
+        for raw,title,year in [
+            ("www_1TamilMV_art_Kandukondain_Kandukondain_2000_Tamil_HDRip_720p.mkv","Kandukondain Kandukondain",2000),
+            ("www_1TamilMV_pw_Black_Widow_2021_HDRip_720p_Tamil_FanDub_Eng_950MB.mkv","Black Widow",2021),
+            ("www.1TamilMV.art_Chasing_2021_Tamil_HDRip_400MB_x264_MP3_0.mkv","Chasing",2021),
+            ("www_1TamilMV_one_Aadhavan_2009_Tamil_BluRay_720p_x264_DD5_1_192Kbps.mkv","Aadhavan",2009),
+            ("www_1TamilMV_vin_THIMMARUSU_2021_Telugu_HDRip_400MB_x264_MP3_ESub.mkv","THIMMARUSU",2021),
+            ("www_1TamilMV_email_Anbulla_Ghilli_2022_Tamil_HQ_HDTV_Rip_250MB_x264_AAC.mkv","Anbulla Ghilli",2022),
+            ("www_1TamilMV_nl_Uppena_2021_Telugu_HDRip_720p_HEVC_DD+5_1_192Kbps.mkv","Uppena",2021),
+            ("www_1TamilMV_org_WALTER_2020_Tamil_HDRip_400MB_x264_MP3_0.mkv","WALTER",2020),
+            ("www.1TamilMV.live UNHINGED 2020 BR Rip Tamil Telugu 200MB ES.mkv","UNHINGED",2020),
+            ("www_1TamilMV_pro_Blood_Money_2021_HQ_HDRip_x264_Tamil_+_Telugu_250MB.mkv","Blood Money",2021),
+            ("www_1TamilMV_Space_Sarkaru_Vaari_Paata_2022_Tamil_HQ_HDRip_720p_x264.mkv","Sarkaru Vaari Paata",2022),
+            ("www_TamilMv_city_Aagadu_2014_720p_Bluray_x264_5_1_1_5GB.mkv","Aagadu",2014),
+            ("www_TamilMV_bid_OH!_BABY_2019_Telugu.mkv","OH! BABY",2019),
+            ("www_TamilMV_mx_Kavan_2017_Tamil.mp4","Kavan",2017),
+            ("www_MovieZcorNer_ga_MARAKKAR_ARABIKKADALINTE_SIMHAM_2021_Malayalam.mkv","MARAKKAR ARABIKKADALINTE SIMHAM",2021),
+            ("www_TamilRockers_by_Harry_Potter_and_the_Order_of_the_Phoenix_2007.mkv","Harry Potter and the Order of the Phoenix",2007),
+            ("NewRelease.PAGGLAIT.2021.Hindi.HD.400MB.mkv","PAGGLAIT",2021),
+            ("MM.The Exorcism of Emily Rose.2005.BDRip.Multi.mkv","The Exorcism of Emily Rose",2005),
+            ("MM_Pistha_2022_Tamil_HQ_HDRip_720p_HEVC_x265_DD_5_1_192Kbps_&_AAC.mkv","Pistha",2022),
+            ("CG_The_Kung_Fu_Master_2020_720p_10bit_AMZN_WEBDL_HEVC_AAC.mkv","The Kung Fu Master",2020),
+            ("DSG.Season.1989.720p.WEBRip.H265.10bit.2CH.mkv","Season",1989),
+            ("KDG_Train to Busan 2: Peninsula_2020_Kmovie.mp4","Train to Busan 2: Peninsula",2020),
+            ("@CVM_The_Chronicles_of_Narnia_The_Voyage_of_the_Dawn_Treader_2010.mkv","The Chronicles of Narnia The Voyage of the Dawn Treader",2010),
+            ("@Jesseverse_No_Time_To_Die_2021_Hin_Eng_Esub_720p_10bit_HEVC_BluRay.mkv","No Time To Die",2021),
+            ("Movie_Fanatics_JATHI_RATNALU_2021_Telugu_HDRip_720p_x264_ESub.mkv","JATHI RATNALU",2021),
+            ("VAKER_MEDIA_Kuberan_2002_Proper_Malayalam_360p_HDRip_RVG_400MB_.MKV","Kuberan",2002),
+        ]:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+
+    def test_labels_are_never_generic_words(self):
+        from parse import strip_audited_prefix
+        for raw in ("MM Story 2019 720p.mkv","MM_2019_720p.mkv","CG_Story_2019.mkv","DSG Story 2019 720p.mkv","New Release 2019 720p.mkv","www_Unknown_Site_Movie_2019_720p.mkv","www_1TamilMV_mystery_Movie_2019_720p.mkv","KDG_Story_2019_720p.mkv","Movie Fanatics 2019 720p.mkv","@Unverified_Example_2019_720p.mkv"):
+            with self.subTest(raw=raw):
+                self.assertEqual(strip_audited_prefix(raw),raw)
+
+    def test_verified_series_source_single_digit_markers(self):
+        for raw,t,e in [("@filmserial_korean - Radio Romance E4 480p.mkv","Radio Romance",4),("@filmserial_korean - Radio Romance E9.srt","Radio Romance",9),("@F_KHJ.Welcome.E11-E12.mkv","Welcome",11)]:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((p.kind,normalize(p.title),p.episode),("series",normalize(t),e))
+        self.assertEqual(parse_filename("E4 2020 720p.mkv").kind,"movie")
+
 if __name__ == "__main__":
     unittest.main()
