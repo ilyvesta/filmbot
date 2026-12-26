@@ -240,9 +240,26 @@ _RARBG_SUFFIX = re.compile(r"(?i)(?<![A-Za-z0-9])R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]
 _GLUED_TECH_YEAR = re.compile(r"(?i)(?<!\d)((?:19|20)\d{2})(?=(?:2160|1440|1080|720|576|480|360)p\b|(?:BDRip|BRRip|BluRay|WEBRip|WEB[ ._-]?DL|HDRip|Extended|Remastered|Unrated)\b)")
 _GLUED_RELEASE_YEAR = re.compile(r"(?i)(?<![A-Za-z0-9])((?:19|20)\d{2})(Tamil|Telugu|Malayalam|Kannada|Hindi)(?=[ ._-]+(?:\d{3,4}p|x26[45]|h26[45]|hevc|hdrip|dvdrip|bluray|web[ ._-]?(?:dl|rip))(?![A-Za-z0-9]))")
 
+# Confirmed explicitly tagged source labels from the 26 December live filename
+# sample. No bare words, unknown handles, or tags lacking a release cue are
+# added to the stripping policy. Match the composite CC handle before @CC.
+_OBSERVED_RELEASE_HANDLE = re.compile(
+    r"(?i)^[\s_|]*@(?:MoviezzClub|ML|TM[ ._-]+LMO|Cinematic[ ._-]+world|"
+    r"Mc[ ._-]+Media|Horror[ ._-]+Box|Rarefilms|PM[ ._-]+Linkz|"
+    r"CC[ ._-]+TamilDubbed|DVDD[ ._-]+WORLD|Moviez[ ._-]+Time|"
+    r"SF[ ._-]+Links|cinemaathattakam[ ._-]+chanel|a2z[ ._-]+moviez|"
+    r"Movies[ ._-]+Trigger|Mallu[ ._-]+Rockers|bb[ ._-]+movie|"
+    r"Sinhala[ ._-]+Movies|CinemaBucket|PM[ ._-]+Mallu|ACF[ ._-]+movies)"
+    r"(?=[ ._\-:|])[\s._\-:|]+"
+)
+
 def strip_audited_prefix(name: str) -> str:
     for _ in range(4):
-        cleaned = _AUDITED_LABEL.sub("", _AUDITED_HANDLE.sub("", _AUDITED_HEADER.sub("", name)))
+        headed = _AUDITED_HEADER.sub("", name)
+        observed = _OBSERVED_RELEASE_HANDLE.match(headed)
+        if observed and _RELEASE_CUE.search(headed[observed.end():]):
+            headed = headed[observed.end():]
+        cleaned = _AUDITED_LABEL.sub("", _AUDITED_HANDLE.sub("", headed))
         followup = reviewed_followup_prefix(cleaned)
         if followup:
             cleaned = cleaned[followup.end():]
