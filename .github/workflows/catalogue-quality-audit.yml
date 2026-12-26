@@ -1,0 +1,23 @@
+name: Film catalogue quality census (read only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [film-catalogue-quality-audit-20261226]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest test_catalogue_quality_audit
+      - name: Audit title census and bounded file samples
+        env:
+          FILM_MONGO_URI: ${{ secrets.FILM_MONGO_URI }}
+          FILM_DB: ${{ secrets.FILM_DB }}
+        run: python tools/catalogue_quality_audit.py
