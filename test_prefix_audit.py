@@ -108,3 +108,34 @@ class ObservedReleaseHandleTests(unittest.TestCase):
                       "@RarefilmsExtra_The.Film.2019.mkv", "@ML_Unknown"):
             with self.subTest(value=value):
                 self.assertEqual(strip_audited_prefix(value), value)
+
+
+class MetadataPlaceholderTests(unittest.TestCase):
+    def test_mixed_subtitles_each_require_independent_dated_video_target(self):
+        from film_repair import proposed_placeholder_move
+        old=source('2001 Malayalam Subtitles',None)
+        for title in ('Samsara','Amelie','Lagaan'):
+            raw=f'@WMR_{title}.2001.Malayalam.Subtitles.srt'
+            a,why=proposed_placeholder_move(old,dict(file(raw,cap='[HM].'+raw),x='SRT'),{})
+            self.assertIsNone(why)
+            self.assertEqual(a['target'],film_id(normalize(title),2001))
+            self.assertTrue(a['require_existing'] and a['require_video_evidence'])
+        for raw,extra in (('@WMR_Amelie.2000.Malayalam.Subtitles.srt',{}),('@WMR_Amelie.2001.Korean.Subtitles.srt',{}),('@WMR_Amelie.2001.Malayalam.Subtitles.srt',{'cap':'Other Film (2001)'}),('Amelie.2001.Malayalam.Subtitles.srt',{}),('@WMR_Amelie.2001.Malayalam.Subtitles.S01E01.srt',{})):
+            self.assertIsNone(proposed_placeholder_move(old,dict(file(raw,**extra),x='SRT'),{})[0],raw)
+    def test_numeric_titles_preserved(self):
+        from film_repair import proposed_placeholder_move,proposed_placeholder_or_year_move
+        self.assertIsNone(proposed_placeholder_move(source('2012',None),file('2012.2009.720p.mkv'),{})[0])
+        self.assertEqual(proposed_placeholder_or_year_move(source('2012',None),file('2012.2009.720p.mkv'),{})[0]['target'],film_id(normalize('2012'),2009))
+        self.assertIsNone(proposed_placeholder_move(source('2001 A Space Odyssey',None),file('@WMR_2001.A.Space.Odyssey.1968.1080p.mkv'),{})[0])
+    def test_glued_release_year_with_known_prefix(self):
+        from parse import parse_filename
+        p=parse_filename('DVDWO_8_Thottakkal_2017Tamil_1080p_HQ_HDRip_X265_HEVC_AAC_1GB.mkv')
+        self.assertEqual((normalize(p.title),p.year),('8 thottakkal',2017))
+        self.assertEqual(normalize(parse_filename('DVDWO_Unknown_Title.mkv').title),'dvdwo unknown title')
+
+    def test_generic_subtitle_label_does_not_create_movie(self):
+        from parse import parse_filename,parse_best,is_junk
+        self.assertTrue(is_junk(parse_filename('Subtitle : English.srt').title))
+        self.assertEqual(normalize(parse_best('Subtitle : English.srt','Amelie (2001)').title),'amelie')
+        self.assertEqual(parse_filename('The Subtitle (2010).mkv').year,2010)
+        self.assertFalse(is_junk(parse_filename('Subtitle : English.mp4').title))

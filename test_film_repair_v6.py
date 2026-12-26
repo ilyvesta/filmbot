@@ -226,7 +226,7 @@ class ScanColl(Coll):
                 if d.get(k) not in v["$in"]: return False
             elif not super().matches(d,{k:v}): return False
         return True
-    def find(self,q): return Cursor([d for d in self.rows.values() if self.matches(d,q)])
+    def find(self,q,projection=None): return Cursor([d for d in self.rows.values() if self.matches(d,q)])
     async def replace_one(self,q,d,upsert=False): self.rows[q["_id"]]=copy.deepcopy(d)
 
 class WholeScan(unittest.IsolatedAsyncioTestCase):
@@ -234,16 +234,16 @@ class WholeScan(unittest.IsolatedAsyncioTestCase):
         import asyncio, sys
         from unittest.mock import patch, AsyncMock
         import film_repair as repair
-        sources=[film("@WMR Annabelle",2014),film("@CC Jumanji",1995),film("Tenet",2020)]
+        sources=[film("@WMR Annabelle",2014),film("@CC Jumanji",1995),film("Tenet",2020),film("Annabelle",2014),film("Jumanji",1995)]
         files=[file("a",sources[0],"@WMR_Annabelle_2014_720p.mkv"),
                file("b",sources[1],"@CC_Jumanji_1995_720p.mkv"),
-               file("c",sources[2],"Tenet.2020.720p.mkv")]
+               file("c",sources[2],"Tenet.2020.720p.mkv"),file("d",sources[3],"Annabelle.2014.1080p.mkv"),file("e",sources[4],"Jumanji.1995.1080p.mkv")]
         db=SimpleNamespace(films=ScanColl(sources),files=ScanColl(files),skips=ScanColl(),settings=ScanColl())
         ctx=SimpleNamespace(store=SimpleNamespace(db=db),index=FilmIndex(),catalogue_lock=asyncio.Lock(),
                             variant_cache=SimpleNamespace(invalidate=lambda _:None),filmrepair_stop=False)
         with patch.dict(sys.modules,{"handlers":SimpleNamespace(_edit=AsyncMock())}), patch.object(repair,"PAGE_SIZE",1):
             plan=await repair.preview(ctx,None,{}, {},None)
-            self.assertEqual((plan["checked"],plan["files"],plan["proposed"],plan["group_count"]),(3,3,2,2))
+            self.assertEqual((plan["checked"],plan["files"],plan["proposed"],plan["group_count"]),(5,5,2,2))
             self.assertEqual(plan["status"],"preview")
             self.assertEqual(db.files.rows,{f["_id"]:f for f in files})
             plan["status"]="applying"
@@ -258,12 +258,62 @@ class WholeScan(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(db.files.rows["a"]["f"],fid("Annabelle",2014))
             self.assertEqual(db.files.rows["b"]["f"],fid("Jumanji",1995))
             self.assertEqual(db.files.rows["c"]["f"],sources[2]["_id"])
+    async def test_all_strict_prefix_and_alias_no_general_fallback(self):
+        import sys
+        from unittest.mock import patch, AsyncMock
+        import film_repair as repair
+        good=film("GC The Hurt Locker",2008)
+        alias=film("The Hurt Locker",2009)
+        canon=film("The Hurt Locker",2008)
+        mixed=film("GC Annabelle",2014,n=2)
+        ann=film("Annabelle",2014)
+        no_target=film("@WMR Tenet",2020)
+        docs=[file("a",good,"GC_The.Hurt.Locker.2008.720p.mkv"),
+              file("b",alias,"The.Hurt.Locker.2009.720p.mkv"),
+              file("c",canon,"The.Hurt.Locker.2008.1080p.mkv"),
+              file("d",mixed,"GC_Annabelle.2014.720p.mkv"),
+              file("e",mixed,"GC_Annabelle.2014.1080p.mkv",cap="Other Film (2014)"),
+              file("f",ann,"Annabelle.2014.720p.mkv"),
+              file("g",no_target,"@WMR_Tenet_2020_720p.mkv")]
+        db=SimpleNamespace(films=ScanColl([good,alias,canon,mixed,ann,no_target]),files=ScanColl(docs),skips=ScanColl(),settings=ScanColl())
+        ctx=SimpleNamespace(store=SimpleNamespace(db=db),filmrepair_stop=False)
+        with patch.dict(sys.modules,{"handlers":SimpleNamespace(_edit=AsyncMock())}):
+            plan=await repair.preview(ctx,None,{}, {},None)
+        self.assertEqual(plan["proposed"],2)
+        for i in range(2):
+            group=await repair.get_group(db,plan,i)
+            self.assertEqual(group["redirect"],canon["_id"])
+            self.assertTrue(group["actions"][0]["require_video_evidence"])
+        self.assertEqual(db.files.rows,{d["_id"]:d for d in docs})
+
+    async def test_all_splits_metadata_placeholder_but_never_redirects(self):
+        import sys
+        from unittest.mock import patch,AsyncMock
+        import film_repair as repair
+        bad=film("2001 Malayalam Subtitles",None,n=3)
+        a=film("Amelie",2001); b=film("Lagaan",2001)
+        raw="@WMR_Amelie.2001.Malayalam.Subtitles.srt"
+        docs=[dict(file("a",bad,raw,cap="[HM]."+raw),x="SRT"),
+              dict(file("b",bad,"@WMR_Lagaan.2001.Malayalam.Subtitles.srt"),x="SRT"),
+              dict(file("c",bad,"@WMR_Samsara.2001.Malayalam.Subtitles.srt"),x="SRT"),
+              file("d",a,"Amelie.2001.720p.mkv"),file("e",b,"Lagaan.2001.720p.mkv")]
+        db=SimpleNamespace(films=ScanColl([bad,a,b]),files=ScanColl(docs),skips=ScanColl(),settings=ScanColl())
+        ctx=SimpleNamespace(store=SimpleNamespace(db=db),filmrepair_stop=False)
+        with patch.dict(sys.modules,{"handlers":SimpleNamespace(_edit=AsyncMock())}):
+            plan=await repair.preview(ctx,None,{}, {},None)
+        self.assertEqual(plan["proposed"],2)
+        g=await repair.get_group(db,plan,0)
+        self.assertEqual({a["target"] for a in g["actions"]},{a["_id"],b["_id"]})
+        self.assertIsNone(g["redirect"])
+        self.assertFalse(g["all_files"])
+        self.assertEqual(db.files.rows,{d["_id"]:d for d in docs})
+
     async def test_scan_resume_from_persisted_cursor(self):
         import sys
         from unittest.mock import patch, AsyncMock
         import film_repair as repair
-        sources=[film("@WMR Annabelle",2014),film("@CC Jumanji",1995)]
-        files=[file("a",sources[0],"@WMR_Annabelle_2014_720p.mkv"),file("b",sources[1],"@CC_Jumanji_1995_720p.mkv")]
+        sources=[film("@WMR Annabelle",2014),film("@CC Jumanji",1995),film("Annabelle",2014),film("Jumanji",1995)]
+        files=[file("a",sources[0],"@WMR_Annabelle_2014_720p.mkv"),file("b",sources[1],"@CC_Jumanji_1995_720p.mkv"),file("d",sources[2],"Annabelle.2014.1080p.mkv"),file("e",sources[3],"Jumanji.1995.1080p.mkv")]
         db=SimpleNamespace(films=ScanColl(sources),files=ScanColl(files),skips=ScanColl(),settings=ScanColl())
         ctx=SimpleNamespace(store=SimpleNamespace(db=db),filmrepair_stop=False)
         original=repair.plan_group
@@ -276,7 +326,8 @@ class WholeScan(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((plan["status"],plan["group_count"]),("scan_paused",1))
             ctx.filmrepair_stop=False
             plan=await repair.preview(ctx,None,{}, {},None,await repair.state(db))
-            self.assertEqual((plan["status"],plan["checked"],plan["group_count"]),("preview",2,2))
+            self.assertEqual((plan["status"],plan["checked"],plan["group_count"]),("preview",4,2))
 
 if __name__=="__main__":
     unittest.main()
+

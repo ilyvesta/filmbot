@@ -43,7 +43,7 @@ PREFIX_SCOPES=(PREFIX_SCOPE,HURT_SCOPE)
 HURT_SOURCE_IDS=tuple(film_id(normalize(t),y) for t,y in (("Infotainment The Hurt Locker",2008),("GC The Hurt Locker",2008),("Film pok The Hurt Locker",2008),("The Hurt Locker",2009)))
 # Candidate source labels observed in live catalogue rows. These are only a
 # scan filter; they are NEVER sufficient to authorize a title change.
-PREFIX_TITLE_QUERY=r"^(?:@|[|]|The Hurt Locker$|www[ ._-]+(?:1tamilmv|2movierulz|4movierulz|6movierulz|7movierulz|cpasbien|dvdwap|dvdwo|htpmovies|malayalamdubbed|movcr|moviezcorner|tamilblasters|tamilmv|tamilrockers|x265lk)[ ._-]+|(?:NewRelease|CG|DSG|KDG|OB|Le Mas|TMW CH|Kande76|DVDWO|DVDWORLD|FL|MF|CB|MC|MoviesClub|MW|WML|Movie Fanatics|Vaker Media|CVM|Jesseverse|Troll Movies|Cinema kottaka|Moviez India|Kdash movies|And Flix|Cinimaa In|TR Malayalam|Emp official|Infotainment|GC|Film pok|B|I M D B|Channel|Telegram|Tg|Join|BM Links|Cinema Beacon|Cine Beacon|Film Corner Tg|MOHLK MG|R A R B G|RARBG|Tamilrockers|Tamil|Telugu|Malayalam|Kannada|Hindi|X265|MJ Linkz|Linkz|Links|Mallu Movies|Movies|MC 4U|Mc South|C V|Company|New|Moviez|Team HDT|Movie Bazar|Ali 786|Adult MovieX|MM|FBM|Gx Movies|OMKV Movies|E4E|WMR|CK|CC|MoviezzClub|ML|TM LMO|Cinematic world|Mc Media|Horror Box|Rarefilms|PM Linkz|TamilDubbed|DVDD World|Moviez Time|SF Links|cinemaathattakam chanel|a2z moviez|Movies Trigger|Mallu Rockers|bb movie|Sinhala Movies|CinemaBucket|PM Mallu|ACF movies|mw linkz|mv pd|cb linkz|hezz movies|cb links|pm old|movie collectionx|cinema villa|c4 villa|mmmoviemaniac|cinema petty|mc bollywood|mc linkzz|telugupalaka ht|yt movies|gd cs|f khj|movie fanatics|tamilmv live|cinemagramz new|country fellows|el chats|fp mg|mm all|mt new|pf hw|pm tamil|swm links|uhd moviess)(?:[ ._-]|$))"
+PREFIX_TITLE_QUERY=r"^(?:@|[|]|The Hurt Locker$|www[ ._-]+[^ ]+|(?:Moviesz|HDT|V|NewRelease|CG|DSG|KDG|OB|Le Mas|TMW CH|Kande76|DVDWO|DVDWORLD|FL|MF|CB|MC|MoviesClub|MW|WML|Movie Fanatics|Vaker Media|CVM|Jesseverse|Troll Movies|Cinema kottaka|Moviez India|Kdash movies|And Flix|Cinimaa In|TR Malayalam|Emp official|Infotainment|GC|Film pok|B|I M D B|Channel|Telegram|Tg|Join|BM Links|Cinema Beacon|Cine Beacon|Film Corner Tg|MOHLK MG|R A R B G|RARBG|Tamilrockers|Tamil|Telugu|Malayalam|Kannada|Hindi|X265|MJ Linkz|Linkz|Links|Mallu Movies|Movies|MC 4U|Mc South|C V|Company|New|Moviez|Team HDT|Movie Bazar|Ali 786|Adult MovieX|MM|FBM|Gx Movies|OMKV Movies|E4E|WMR|CK|CC|MoviezzClub|ML|TM LMO|Cinematic world|Mc Media|Horror Box|Rarefilms|PM Linkz|TamilDubbed|DVDD World|Moviez Time|SF Links|cinemaathattakam chanel|a2z moviez|Movies Trigger|Mallu Rockers|bb movie|Sinhala Movies|CinemaBucket|PM Mallu|ACF movies|mw linkz|mv pd|cb linkz|hezz movies|cb links|pm old|movie collectionx|cinema villa|c4 villa|mmmoviemaniac|cinema petty|mc bollywood|mc linkzz|telugupalaka ht|yt movies|gd cs|f khj|movie fanatics|tamilmv live|cinemagramz new|country fellows|el chats|fp mg|mm all|mt new|pf hw|pm tamil|swm links|uhd moviess)(?:[ ._-]|$))"
 TARGETED_PATH=Path(__file__).with_name("targeted-movie-repairs.json")
 
 def targeted_rows(scope):
@@ -69,10 +69,10 @@ def targeted_rows(scope):
     return rows
 
 def policy_fingerprint(cfg,mappings,scope=None):
-    if scope in PREFIX_SCOPES:
+    if scope in PREFIX_SCOPES or scope in (None,"all"):
         # A new parser or policy cannot reuse old approval evidence.
         version=[hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),hashlib.sha256(Path(__file__).with_name("parse.py").read_bytes()).hexdigest(),hashlib.sha256(Path(__file__).with_name("film_rules.py").read_bytes()).hexdigest()]
-        return fingerprint(cfg,{scope:version})
+        return fingerprint(cfg,{"scope":scope or "all","version":version,"identity":mappings if scope in (None,"all") else {}})
     if scope not in TARGETED_SCOPES: return fingerprint(cfg,mappings)
     return fingerprint(cfg,{"identity":mappings,"targeted":targeted_rows(scope)})
 
@@ -225,6 +225,68 @@ def proposed_prefix_move(source,doc,cfg):
         return None,"same_identity"
     return {"uid":doc["_id"],"digest":source_digest([doc]),"target":target,"title":p.title,
             "year":p.year,"require_existing":True,"require_video_evidence":True},None
+
+# Date/metadata-only identities known to contain unrelated films and subtitle
+# records. A real numeric movie title is NOT a placeholder merely because it
+# is numeric; require explicit observed filename evidence and an existing
+# dated video destination for each file. Never redirect such a source group.
+_PLACEHOLDER = re.compile(r"^(?:19|20)\d{2}(?: (?:malayalam|tamil|telugu|kannada|hindi|korean|english|subtitles?|subs?|internal|hd|hqhdrip|hdrip|hd rip|dubbed|dubb|webrip|webhd|bluray|x264|x265|hevc|true|720p|1080p))*$",re.I)
+
+def proposed_placeholder_move(source,doc,cfg):
+    old=normalize(source.get("t"))
+    if (source.get("locked") or source.get("y") is not None or not _PLACEHOLDER.fullmatch(old)
+            or source["_id"]!=film_id(old,None)):
+        return None,"not_reviewed_placeholder"
+    raw=doc.get("n") or "";cleaned=strip_audited_prefix(raw)
+    if cleaned==raw or not cleaned or not raw.endswith(cleaned):
+        return None,"no_verified_prefix"
+    p=parse_filename(raw,promos=cfg.get("custom_promos") or [],rules=cfg.get("parser_rules"))
+    ext=str(doc.get("x") or "").lower()
+    if (ext not in VIDEO_EXTS|SUB_EXTS or ext!=(p.ext or "").lower() or p.kind!="movie"
+            or is_junk(p.title) or not p.year or p.year!=int(old[:4]) or normalize(p.title)==old
+            or not re.search(r"(?<!\w)"+re.escape(old)+r"(?!\w)",normalize(cleaned))):
+        return None,"placeholder_filename_review"
+    cap=str(doc.get("cap") or "").strip()
+    if cap:
+        # Observed [HM]. wrapper around a verbatim filename, or literal copy.
+        # Never accept a conflicting independent title/year or generic caption.
+        cap=re.sub(r"(?i)^\[HM\]\.[ \t]*","",cap,count=1)
+        if cap.casefold()!=raw.strip().casefold():
+            return None,"placeholder_caption_review"
+    return {"uid":doc["_id"],"digest":source_digest([doc]),"target":film_id(normalize(p.title),p.year),
+            "title":p.title,"year":p.year,"require_existing":True,"require_video_evidence":True},None
+
+
+def proposed_placeholder_or_year_move(source,doc,cfg):
+    action,reason=proposed_placeholder_move(source,doc,cfg)
+    if action:
+        return action,reason
+    # Preserve ordinary date completion for real number-titled movies, e.g.
+    # 2012 (2009). Such a file does not meet mixed-placeholder proof.
+    p=parse_filename(doc.get("n") or "",promos=cfg.get("custom_promos") or [],rules=cfg.get("parser_rules"))
+    if normalize(p.title)==normalize(source.get("t")) and p.year:
+        return proposed_move(source,doc,cfg)
+    return None,reason
+
+
+def needs_strict_prefix(source,doc,cfg):
+    """Keep newly audited prefix evidence under complete-group proof even in 'all'.
+
+    Technical-only placeholders and same-title year completion remain in the
+    older general policy. Explicit reviewed aliases never use general fallback.
+    A filename with a recognised uploader but an already correct title is not
+    a prefix repair candidate.
+    """
+    if reviewed_year_alias(source.get("t"),source.get("y")):
+        return True
+    raw=doc.get("n") or ""
+    if not source.get("y") or _TECH_TITLE.fullmatch(str(source.get("t") or "").strip()):
+        return False
+    if strip_audited_prefix(raw)==raw:
+        return False
+    p=parse_filename(raw,promos=cfg.get("custom_promos") or [],rules=cfg.get("parser_rules"))
+    return normalize(p.title)!=normalize(source.get("t"))
+
 
 def redirect_destination(source, files, actions, mapping, promos):
     # Only redirect a complete, single, demonstrably same-title identity.
@@ -456,7 +518,11 @@ async def preview(ctx,client,cfg,mappings,status,plan=None,scope=None):
                         plan["files"]+=len(files)
                         found=[]
                         for d in files:
-                            action,reason=proposed_move(source,d,cfg)
+                            if needs_strict_prefix(source,d,cfg):
+                                hold("prefix_source_limit"); continue
+                            if source.get("y") is None and _PLACEHOLDER.fullmatch(normalize(source.get("t"))):
+                                action,reason=proposed_placeholder_or_year_move(source,d,cfg)
+                            else: action,reason=proposed_move(source,d,cfg)
                             if action and await target_valid(db,action,require_existing=action.get("require_existing",False)): found.append(action)
                             elif action: hold("target_conflict")
                             elif reason!="same_identity": hold(reason)
@@ -480,20 +546,27 @@ async def preview(ctx,client,cfg,mappings,status,plan=None,scope=None):
                         hold("manifest_evidence_changed",len(files))
                     else:
                         found=[]
+                        # A verified manifest retains its existing priority. For all other
+                        # dated audited prefixes, require the same complete-group evidence
+                        # as the explicit scoped repair, with no fallback to general rules.
+                        strict_group=prefix_only or (not mapping and any(needs_strict_prefix(source,d,cfg) for d in files))
+                        placeholder=not prefix_only and not mapping and source.get("y") is None and bool(_PLACEHOLDER.fullmatch(normalize(source.get("t"))))
                         for d in files:
-                            action,reason=proposed_prefix_move(source,d,cfg) if prefix_only else proposed_move(source,d,cfg,mapping)
+                            if strict_group: action,reason=proposed_prefix_move(source,d,cfg)
+                            elif placeholder: action,reason=proposed_placeholder_or_year_move(source,d,cfg)
+                            else: action,reason=proposed_move(source,d,cfg,mapping)
                             if not action:
                                 if reason!="same_identity": hold(reason)
                                 continue
                             if not await target_valid(db,action,require_existing=action.get("require_existing",False)):
                                 hold("target_conflict"); continue
                             found.append(action)
-                        if prefix_only and found and (len(found)!=len(files) or len({a["target"] for a in found})!=1):
+                        if strict_group and found and (len(found)!=len(files) or len({a["target"] for a in found})!=1):
                             hold("incomplete_or_disagreeing_source",len(found)); found=[]
                         if found:
                             await plan_group(db,plan,{"source":{"_id":sid,"t":source["t"],"y":source.get("y")},
                                 "digest":source_digest(files),"actions":found,
-                                "redirect":found[0]["target"] if prefix_only else redirect_destination(source,files,found,mapping,cfg.get("custom_promos") or []),
+                                "redirect":found[0]["target"] if strict_group else None if placeholder and any(a.get("require_video_evidence") for a in found) else redirect_destination(source,files,found,mapping,cfg.get("custom_promos") or []),
                                 "all_files":len(found)==len(files)})
             plan["cursor"]=sid
             if plan["group_count"] != committed_groups:
@@ -680,7 +753,7 @@ async def run_apply(ctx,client,plan,cfg,status):
                     if (not same_identity(live,s["t"],s.get("y")) or live.get("locked")
                             or (group["digest"] is not None and (len(rows)>MAX_SOURCE_FILES or source_digest(rows)!=group["digest"]))):
                         plan["held"]+=len(group["actions"]); plan["pos"]+=1; await checkpoint(db,plan); continue
-                if plan.get("scope") in PREFIX_SCOPES and not await target_valid(db,group["actions"][0],require_existing=True):
+                if (plan.get("scope") in PREFIX_SCOPES or (group.get("redirect") and group["actions"][0].get("require_video_evidence"))) and not await target_valid(db,group["actions"][0],require_existing=True):
                     plan["held"]+=len(group["actions"]); plan["pos"]+=1; await checkpoint(db,plan); continue
                 plan["started"]=True; await checkpoint(db,plan)
             if plan["item"]<len(group["actions"]):
@@ -812,3 +885,4 @@ async def command(ctx,client,args,say):
         await say("Film repair stopped with an error. Check logs and /filmrepair status; an approved job can resume.")
     finally:
         ctx.maintenance=None
+

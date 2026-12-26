@@ -293,7 +293,7 @@ def reviewed_jump_prefix(name):
         m=pattern.match(name or "")
         if not m:continue
         rest=name[m.end():]
-        if not _DATED_PREFIX_YEAR.search(rest) or _PREFIX_NO_TITLE.match(rest):continue
+        if not (_DATED_PREFIX_YEAR.search(rest) or _GLUED_TECH_YEAR.search(rest) or _GLUED_RELEASE_YEAR.search(rest)) or _PREFIX_NO_TITLE.match(rest):continue
         tech=_PREFIX_TECH.search(rest)
         ext=rest.rsplit(".",1)[-1].casefold() if "." in rest else ""
         if pattern is _REVIEWED_SHORT_LABEL and not tech:continue
@@ -718,6 +718,14 @@ def parse_filename(raw: str, promos=(), rules=None) -> Parsed:
     if exception:
         from dataclasses import replace
         parsed = replace(parsed, title=exception[0], year=exception[1])
+    # Explicit subtitle-language label alone is not a film title. Restrict
+    # this to undated subtitle files; compatible caption evidence can still
+    # recover a title, and a manual exception always wins.
+    if not exception and parsed.year is None and (parsed.ext or "").lower() in SUB_EXTS:
+        label=re.fullmatch(r"(?i)subtitles?\s*:\s*([A-Za-z]+)",parsed.title.strip())
+        if label and label[1].lower() in _LANGS:
+            from dataclasses import replace
+            parsed=replace(parsed,title="")
     return parsed
 
 
@@ -872,3 +880,4 @@ def clean_query_retry(text: str) -> list[str]:
             candidates.append(cand_cl_roman)
 
     return candidates
+
