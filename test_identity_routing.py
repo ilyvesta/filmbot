@@ -327,9 +327,29 @@ class StratifiedAuditRegressions(unittest.TestCase):
                 p=parse_filename(raw)
                 self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
 
+    def test_targeted_followup_promos(self):
+        for raw,title,year in [
+            ("@a2z_moviez\n ANDHAGHAARAM(2020).mkv","ANDHAGHAARAM",2020),
+            ("@troll_movies uthaman 2001 malayalam dvdrip.mp4","Uthaman",2001),
+            ("Troll_movies_happy_husbands_2010.mkv","Happy Husbands",2010),
+            ("cinema_kottaka Sherlock_Toms (2017).mkv","Sherlock Toms",2017),
+            ("@Cinema_kottaka Stockholm.2019.English.Wbdl.X264.mkv","Stockholm",2019),
+            ("@Moviez_India.Titanic (1997) DualAudio.mkv","Titanic",1997),
+            ("Moviez_India.Forensic.2020.Telugu.mkv","Forensic",2020),
+            ("@kdash_movies Yajamana 2019 Kannada .mkv","Yajamana",2019),
+            ("@And_Flix.WALL-E (2008) ENGLISH 720p BluRay x265.HEVC 10bit.mkv","WALL-E",2008),
+            ("@Cinimaa_In Mass 2015 Tamil Blu-ray 480p 400MB.mkv","Mass",2015),
+            ("@TR_Malayalam Neram [2013] 360p BluRay Mal x264 JR.mkv","Neram",2013),
+            ("@Emp_official How to train your Dragon (2010) Dual Audio 480.mkv","How to train your Dragon",2010),
+            ("Emp_official_How_to_train_your_Dragon_2_2014_Dual_Audio_480p.mkv","How to train your Dragon 2",2014),
+        ]:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+
     def test_labels_are_never_generic_words(self):
         from parse import strip_audited_prefix
-        for raw in ("MM Story 2019 720p.mkv","MM_2019_720p.mkv","CG_Story_2019.mkv","DSG Story 2019 720p.mkv","New Release 2019 720p.mkv","www_Unknown_Site_Movie_2019_720p.mkv","www_1TamilMV_mystery_Movie_2019_720p.mkv","KDG_Story_2019_720p.mkv","Movie Fanatics 2019 720p.mkv","@Unverified_Example_2019_720p.mkv"):
+        for raw in ("MM Story 2019 720p.mkv","MM_2019_720p.mkv","CG_Story_2019.mkv","DSG Story 2019 720p.mkv","New Release 2019 720p.mkv","www_Unknown_Site_Movie_2019_720p.mkv","www_1TamilMV_mystery_Movie_2019_720p.mkv","KDG_Story_2019_720p.mkv","Movie Fanatics 2019 720p.mkv","Troll Movies 2020 720p.mkv","TR Malayalam 2020 720p.mkv","Emp official 2020 720p.mkv","@Unverified_Example_2019_720p.mkv"):
             with self.subTest(raw=raw):
                 self.assertEqual(strip_audited_prefix(raw),raw)
 

@@ -262,15 +262,20 @@ _REVIEWED_DOMAIN = re.compile(
     r"|tamilmv[._](?:city|bid|mx)|moviezcorner[._]ga|tamilrockers[._]by)"
     r"(?=[\s._:|+-])[\s._:|+-]+"
 )
-_REVIEWED_JOINED_LABEL = re.compile(r"(?i)^\s*(?:NewRelease[._]+|Movie_Fanatics_+|Vaker_Media_+)")
+_REVIEWED_JOINED_LABEL = re.compile(r"(?i)^\s*(?:NewRelease[._]+|Movie_Fanatics_+|Vaker_Media_+|Troll_movies_+|Cinema_kottaka[\s._]+|Moviez_India[._]+|Emp_official_+)")
 _REVIEWED_SHORT_LABEL = re.compile(r"(?i)^\s*(?:MM[._]+|CG_+|DSG[.]+)")
 _REVIEWED_AT_UNDERSCORE = re.compile(r"(?i)^[\s_|]*@(?:CVM|Jesseverse)_+")
 _REVIEWED_KDG = re.compile(r"(?i)^\s*KDG_+")
+# Multi-film independent evidence from the targeted follow-up to the jump audit.
+_TARGETED_TAGGED_PROMO = re.compile(
+    r"(?i)^[\s_|]*@(?:troll_movies|cinema_kottaka|moviez_india|kdash_movies|and_flix|cinimaa_in|tr_malayalam|emp_official)"
+    r"(?=[\s._:|+-])[\s._:|+-]+"
+)
 _PREFIX_KMOVIE = re.compile(r"(?i)(?<![A-Za-z0-9])Kmovie(?![A-Za-z0-9])")
 _PREFIX_NO_TITLE = re.compile(r"(?i)^(?:(?:19|20)\d{2}|\d{3,4}p|x26[45]|hevc)(?![A-Za-z0-9])")
 
 def reviewed_jump_prefix(name):
-    for pattern in (_REVIEWED_DOMAIN,_REVIEWED_JOINED_LABEL,_REVIEWED_SHORT_LABEL,_REVIEWED_AT_UNDERSCORE,_REVIEWED_KDG):
+    for pattern in (_REVIEWED_DOMAIN,_REVIEWED_JOINED_LABEL,_REVIEWED_SHORT_LABEL,_REVIEWED_AT_UNDERSCORE,_REVIEWED_KDG,_TARGETED_TAGGED_PROMO):
         m=pattern.match(name or "")
         if not m:continue
         rest=name[m.end():]
@@ -319,7 +324,7 @@ _OBSERVED_RELEASE_HANDLE = re.compile(
     r"SF[ ._-]+Links|cinemaathattakam[ ._-]+chanel|a2z[ ._-]+moviez|"
     r"Movies[ ._-]+Trigger|Mallu[ ._-]+Rockers|bb[ ._-]+movie|"
     r"Sinhala[ ._-]+Movies|CinemaBucket|PM[ ._-]+Mallu|ACF[ ._-]+movies)"
-    r"(?=[ ._\-:|])[\s._\-:|]+"
+    r"(?=[\s._\-:|])[\s._\-:|]+"
 )
 
 # Exact tagged handles corroborated by at least two distinct dated film identities
