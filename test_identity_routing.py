@@ -210,5 +210,57 @@ class WiderParsingAuditTests(unittest.TestCase):
         for raw,title in [("Channel Island 2020 720p.mkv","Channel Island"),("New World 2013 720p.mkv","New World"),("Mallu Movies 2010 HDRip.mkv","Mallu Movies"),("I Am 2010 720p.mkv","I Am"),("2012 2009 720p.mkv","2012")]:
             self.assertEqual(normalize(parse_filename(raw).title),normalize(title))
 
+
+class LiveRecoveryHandleTests(unittest.TestCase):
+    def test_exact_tagged_handles_with_release_evidence(self):
+        # Synthetic filename variants based on corroborated dated identities.
+        for handle, title, year in [
+            ("mw_linkz","Singam 3",2017),
+            ("mv_pd","The Killing",1956),
+            ("cb_linkz","Tughlaq Durbar",2021),
+            ("hezz_movies","The Matrix Reloaded",2003),
+            ("cb_links","American Pie Presents Beta House",2007),
+            ("pm_old","Malootty",1990),
+            ("movie_collectionx","The Darling Wife",2021),
+            ("cinema_villa","Pokkiri",2007),
+            ("c4_villa","Parava",2017),
+            ("mmmoviemaniac_","Mommy",2014),
+            ("cinema_petty","Don Jon",2013),
+            ("mc_bollywood","Haseen Dillruba",2021),
+            ("mc_linkzz","Ramaleela",2017),
+            ("telugupalaka_ht","The Dark Knight",2008),
+            ("yt_movies","The Hating Game",2021),
+            ("gd_cs","Lotawana",2022),
+            ("f_khj","You Are My Pet",2011),
+            ("movie_fanatics","Irul",2021),
+            ("tamilmv_live","Unpaused",2020),
+            ("cinemagramz_new","Ira",2018),
+            ("country_fellows","Arjun Reddy",2017),
+            ("el_chats","Corpse Bride",2005),
+            ("fp_mg","Night Teeth",2021),
+            ("mm_all","Jumanji",1995),
+            ("mt_new","Kannum Kannum Kollaiyadithaal",2020),
+            ("pf_hw","The Wolf of Wall Street",2013),
+            ("pm_tamil","Niram",1999),
+            ("swm_links","Maara",2021),
+            ("uhd_moviess","Aquaman",2018),
+        ]:
+            for separator in (" ", ".", " | "):
+                with self.subTest(handle=handle, separator=separator):
+                    p=parse_filename(f"@{handle}{separator}{title} {year} 720p BluRay.mkv")
+                    self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+
+    def test_mohlk_delimited_underscore_variant(self):
+        p=parse_filename("@MOHLK_MG_|_Cry_Macho_2021_720p.mkv")
+        self.assertEqual((normalize(p.title),p.year),("cry macho",2021))
+
+    def test_no_bare_unknown_or_undelimited_handle_stripping(self):
+        from parse import strip_audited_prefix
+        for raw in ("MW Linkz 2020 720p.mkv", "Movie Fanatics 2020 720p.mkv",
+                    "@mw_linkz Title.mkv", "@mw_linkz_unknown Title 2020 720p.mkv",
+                    "@unknown_handle Title 2020 720p.mkv", "@MOHLK_MG_The_Title_2020_720p.mkv"):
+            with self.subTest(raw=raw):
+                self.assertEqual(strip_audited_prefix(raw),raw)
+
 if __name__ == "__main__":
     unittest.main()

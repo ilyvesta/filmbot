@@ -231,7 +231,7 @@ _LANGUAGE_HANDLE = re.compile(r"(?i)^\s*@(Tamil|Telugu|Malayalam|Kannada|Hindi)(
 _RELEASE_CUE = re.compile(r"(?i)(?<![A-Za-z0-9])(?:19\d{2}|20\d{2}|\d{3,4}p|4k|x26[45]|h26[45]|hevc|bluray|hdrip|dvdrip|web[ ._-]?(?:dl|rip)|s\d{1,2}e\d{1,3})(?![A-Za-z0-9])")
 # Verified by the read-only December prefix followup. These are anchored
 # uploader forms only: do not generalize to bare Movie or language words.
-_FOLLOWUP_PREFIX = re.compile(r"(?i)^\s*(?:@Cine[._ -]+Beacon[ ._-]+|@?Film_Corner_Tg[ ._-]+|@MOHLK_MG\s*\|\s*)")
+_FOLLOWUP_PREFIX = re.compile(r"(?i)^\s*(?:@Cine[._ -]+Beacon[ ._-]+|@?Film_Corner_Tg[ ._-]+|@MOHLK_MG[\s_]*\|[\s_]*)")
 def reviewed_followup_prefix(name):
     m=_FOLLOWUP_PREFIX.match(name or "")
     return m if m and _RELEASE_CUE.search(name[m.end():]) else None
@@ -253,9 +253,26 @@ _OBSERVED_RELEASE_HANDLE = re.compile(
     r"(?=[ ._\-:|])[\s._\-:|]+"
 )
 
+# Exact tagged handles corroborated by at least two distinct dated film identities
+# in the 26 Dec live audit. Require the observed explicit separator (not an
+# underscore alone) and a release cue; never strip these as bare title words.
+_RECOVERY_PROMO_HANDLE = re.compile(
+    r"(?i)^[\s_|]*@(?:"
+    r"mw_linkz|mv_pd|cb_linkz|hezz_movies|cb_links|"
+    r"pm_old|movie_collectionx|cinema_villa|c4_villa|mmmoviemaniac_|"
+    r"cinema_petty|mc_bollywood|mc_linkzz|telugupalaka_ht|yt_movies|"
+    r"gd_cs|f_khj|movie_fanatics|tamilmv_live|cinemagramz_new|"
+    r"country_fellows|el_chats|fp_mg|mm_all|mt_new|"
+    r"pf_hw|pm_tamil|swm_links|uhd_moviess)"
+    r"(?=[\s.\-:|])[\s._\-:|]+"
+)
+
 def strip_audited_prefix(name: str) -> str:
     for _ in range(4):
         headed = _AUDITED_HEADER.sub("", name)
+        verified = _RECOVERY_PROMO_HANDLE.match(headed)
+        if verified and _RELEASE_CUE.search(headed[verified.end():]):
+            headed = headed[verified.end():]
         observed = _OBSERVED_RELEASE_HANDLE.match(headed)
         if observed and _RELEASE_CUE.search(headed[observed.end():]):
             headed = headed[observed.end():]
