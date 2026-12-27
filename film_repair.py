@@ -39,7 +39,9 @@ def fingerprint(cfg, mappings):
 TARGETED_SCOPES=("aliases","timestamps","promos","targeted")
 PREFIX_SCOPE="prefix-audit"
 HURT_SCOPE="hurt-locker"
-PREFIX_SCOPES=(PREFIX_SCOPE,HURT_SCOPE)
+LEADING_PROMOS_SCOPE="leading-promos"
+LEADING_PROMOS_QUERY=r"^\s*@?(?:BM[ ._-]+Links|CVM|Movies)(?:[ ._\-:|]|$)"
+PREFIX_SCOPES=(PREFIX_SCOPE,HURT_SCOPE,LEADING_PROMOS_SCOPE)
 HURT_SOURCE_IDS=tuple(film_id(normalize(t),y) for t,y in (("Infotainment The Hurt Locker",2008),("GC The Hurt Locker",2008),("Film pok The Hurt Locker",2008),("The Hurt Locker",2009)))
 # Candidate source labels observed in live catalogue rows. These are only a
 # scan filter; they are NEVER sufficient to authorize a title change.
@@ -195,9 +197,23 @@ def proposed_reviewed_year_move(source,doc,cfg):
     return {"uid":doc["_id"],"digest":source_digest([doc]),"target":film_id(normalize(alias[0]),alias[1]),
             "title":alias[0],"year":alias[1],"require_existing":True,"require_video_evidence":True},None
 
+def verbatim_filename_caption(raw,caption):
+    """The recovery exporter wraps literal filenames in [HM].; not an independent title.
+
+    Require the entire caption to match after removing at most one known wrapper.
+    Extra lines, changed years/titles and arbitrary uploader text remain held.
+    """
+    cap=str(caption or "").strip()
+    if not cap or len(cap)>2048 or "\n" in cap or "\r" in cap:
+        return False
+    cap=re.sub(r"(?i)^\[HM\]\.[ \t]*","",cap,count=1)
+    return cap.casefold()==str(raw or "").strip().casefold()
+
+
 def proposed_prefix_move(source,doc,cfg):
     """Only an observed removed filename prefix may explain the stored title.
-    Exact dated source and existing dated destination; no new identities.
+    Explicit dated filename, compatible source year (if known) and an existing
+    dated destination; no new identities or inferred years.
     The entire file group must independently agree before previewing any move.
     """
     if reviewed_year_alias(source.get("t"),source.get("y")):
@@ -206,12 +222,13 @@ def proposed_prefix_move(source,doc,cfg):
     cleaned=strip_audited_prefix(raw)
     if cleaned==raw or not cleaned or not raw.endswith(cleaned):
         return None,"no_verified_prefix"
-    if source.get("locked") or (doc.get("cap") and not reviewed_followup_prefix(raw)) or str(doc.get("x") or "").lower() not in VIDEO_EXTS:
+    copied_caption=verbatim_filename_caption(raw,doc.get("cap"))
+    if source.get("locked") or (doc.get("cap") and not copied_caption and not reviewed_followup_prefix(raw)) or str(doc.get("x") or "").lower() not in VIDEO_EXTS:
         return None,"caption_extension_or_lock"
     p=parse_filename(raw,promos=cfg.get("custom_promos") or [],rules=cfg.get("parser_rules"))
-    if p.kind!="movie" or is_junk(p.title) or not p.year or p.year!=source.get("y") or (p.ext or "").lower() not in VIDEO_EXTS:
+    if p.kind!="movie" or is_junk(p.title) or not p.year or (source.get("y") is not None and p.year!=source.get("y")) or (p.ext or "").lower() not in VIDEO_EXTS:
         return None,"year_or_media_review"
-    if doc.get("cap") and not matching_followup_caption(raw,p,doc["cap"],cfg):
+    if doc.get("cap") and not copied_caption and not matching_followup_caption(raw,p,doc["cap"],cfg):
         return None,"caption_extension_or_lock"
     old=normalize(source.get("t")).split(); new=normalize(p.title).split()
     removed=normalize(raw[:-len(cleaned)]).split()
@@ -280,7 +297,8 @@ def needs_strict_prefix(source,doc,cfg):
     if reviewed_year_alias(source.get("t"),source.get("y")):
         return True
     raw=doc.get("n") or ""
-    if not source.get("y") or _TECH_TITLE.fullmatch(str(source.get("t") or "").strip()):
+    if (_TECH_TITLE.fullmatch(str(source.get("t") or "").strip())
+            or (source.get("y") is None and _PLACEHOLDER.fullmatch(normalize(source.get("t"))))):
         return False
     if strip_audited_prefix(raw)==raw:
         return False
@@ -468,6 +486,8 @@ async def preview(ctx,client,cfg,mappings,status,plan=None,scope=None):
         query={"_id":{"$gt":plan["cursor"]}} if plan["cursor"] is not None else {}
         if plan.get("scope")==HURT_SCOPE:
             query["_id"]={"$in":list(HURT_SOURCE_IDS),**query.get("_id",{})}
+        elif plan.get("scope")==LEADING_PROMOS_SCOPE:
+            query["t"]={"$regex":LEADING_PROMOS_QUERY,"$options":"i"}
         elif prefix_only: query["t"]={"$regex":PREFIX_TITLE_QUERY,"$options":"i"}
         sources=[d async for d in db.films.find(query).sort("_id",1).limit(PAGE_SIZE)]
         if not sources:
@@ -854,7 +874,7 @@ async def command(ctx,client,args,say):
             await _edit(status,"Catalogue audit could not complete. No writes performed.",None)
         return
     if action not in ("preview","apply","resume",*PREFIX_SCOPES,*TARGETED_SCOPES):
-        await say("/filmrepair targeted · /filmrepair aliases · /filmrepair timestamps · /filmrepair promos · /filmrepair prefix-audit · /filmrepair hurt-locker · /filmrepair all · /filmrepair apply TOKEN · /filmrepair resume · /filmrepair status · /filmrepair stop · /filmrepair discard"); return
+        await say("/filmrepair targeted · /filmrepair aliases · /filmrepair timestamps · /filmrepair promos · /filmrepair prefix-audit · /filmrepair leading-promos · /filmrepair hurt-locker · /filmrepair all · /filmrepair apply TOKEN · /filmrepair resume · /filmrepair status · /filmrepair stop · /filmrepair discard"); return
     ctx.maintenance="filmrepair"; ctx.filmrepair_stop=False
     try:
         cfg=await ctx.store.settings(); mappings=read_manifest()

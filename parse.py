@@ -277,7 +277,7 @@ _REVIEWED_DOMAIN = re.compile(
     r"(?=[\s._:|+-])[\s._:|+-]+"
 )
 _REVIEWED_JOINED_LABEL = re.compile(r"(?i)^\s*(?:NewRelease(?:[._]+|\s+[-–—:|]\s+)|DVDWO_+|DVDWORLD_+|MoviesClub_+|Movie_Fanatics_+|Vaker_Media_+|Troll_movies_+|Cinema_kottaka[\s._]+|Moviez_India[._]+|Emp_official_+)")
-_REVIEWED_SHORT_LABEL = re.compile(r"(?i)^\s*(?:MM[._]+|CG_+|DSG[.]+|FL_+|MF_+(?!(?:mixsouth|mixdub)(?:[\s._-]|$))|CB_+(?!link[sz](?:[\s._-]|$))|MC[._]+(?!(?:4u|south|media|archives|linkzz|bollywood)(?:[\s._-]|$))|MW_+(?!link[sz](?:[\s._-]|$))|WML[._]+)")
+_REVIEWED_SHORT_LABEL = re.compile(r"(?i)^\s*(?:CVM[.]+[ \t]*|MM[._]+|CG_+|DSG[.]+|FL_+|MF_+(?!(?:mixsouth|mixdub)(?:[\s._-]|$))|CB_+(?!link[sz](?:[\s._-]|$))|MC[._]+(?!(?:4u|south|media|archives|linkzz|bollywood)(?:[\s._-]|$))|MW_+(?!link[sz](?:[\s._-]|$))|WML[._]+)")
 _REVIEWED_AT_UNDERSCORE = re.compile(r"(?i)^[\s_|]*@(?:CVM|Jesseverse|OB|GC|Kande76)_+")
 _REVIEWED_KDG = re.compile(r"(?i)^\s*KDG_+")
 # Multi-film independent evidence from the targeted follow-up to the jump audit.
@@ -285,11 +285,20 @@ _TARGETED_TAGGED_PROMO = re.compile(
     r"(?i)^[\s_|]*@(?:troll_movies|cinema_kottaka|moviez_india|kdash_movies|and_flix|cinimaa_in|tr_malayalam|emp_official|le_mas|tmw_ch)"
     r"(?=[\s._:|+-])[\s._:|+-]+"
 )
+# Exact uploader forms confirmed against dated, independently indexed video
+# destinations in the 27 December leading-promo audit. Never strip plain
+# "Movies", a bare language, a partial handle, or an undated release.
+_REVIEWED_MOVIES_TAG = re.compile(
+    r"(?i)^[\s_|]*@(?:zee5_movies_official|hd_movies_club|hezz_movies_cafe|movies_now2|movies_hutt|"
+    r"(?:ee|star|yt|ch|hezz|mall|hevc|kfi|saina|anylink|malayalam|jeevan|m4|keerthy|msd|tamildub)[ ._-]+movies)"
+    r"(?=[\s._:|+-])[\s._:|+-]+"
+)
+_REVIEWED_MOVIES_KATTA = re.compile(r"(?i)^\s*movies_katta_official[.]+[ \t]*")
 _PREFIX_KMOVIE = re.compile(r"(?i)(?<![A-Za-z0-9])Kmovie(?![A-Za-z0-9])")
 _PREFIX_NO_TITLE = re.compile(r"(?i)^(?:(?:19|20)\d{2}|\d{3,4}p|x26[45]|hevc)(?![A-Za-z0-9])")
 
 def reviewed_jump_prefix(name):
-    for pattern in (_REVIEWED_DOMAIN,_REVIEWED_JOINED_LABEL,_REVIEWED_SHORT_LABEL,_REVIEWED_AT_UNDERSCORE,_REVIEWED_KDG,_TARGETED_TAGGED_PROMO):
+    for pattern in (_REVIEWED_DOMAIN,_REVIEWED_JOINED_LABEL,_REVIEWED_SHORT_LABEL,_REVIEWED_AT_UNDERSCORE,_REVIEWED_KDG,_TARGETED_TAGGED_PROMO,_REVIEWED_MOVIES_TAG,_REVIEWED_MOVIES_KATTA):
         m=pattern.match(name or "")
         if not m:continue
         rest=name[m.end():]
