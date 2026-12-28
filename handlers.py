@@ -676,7 +676,30 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
     ad = s.get("autodelete_min", 0)
     minutes = max(ad, 45) if (ad and is_sup) else ad
     footer = "" if clean_files else s.get("footer", "")
-    cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer)
+    from multipart_release import split_part, matching_parts
+    rows = file_action_rows(rec.uid)
+    multipart_note = ""
+    part = split_part(rec.name)
+    if part:
+        try:
+            companions, ambiguous = matching_parts(rec, await load_variants(ctx, rec.film))
+            if ambiguous:
+                multipart_note = "Matching parts are ambiguous; do not mix different uploads."
+            elif companions:
+                numbers = sorted([part.number] + [n for n, _ in companions])
+                multipart_note = "Indexed parts: " + ", ".join(f"{n:03d}" for n in numbers[:12]) + (", …" if len(numbers)>12 else "") + ". More parts may be required."
+                if numbers[0] != 1 or any(b != a+1 for a,b in zip(numbers,numbers[1:])):
+                    multipart_note += " Some parts are missing."
+                bot = getattr(ctx, "bot_username", "")
+                if bot:
+                    import re
+                    rows = [[Btn(f"Get matching part {n:03d}", url=f"https://t.me/{bot}?start=f_{r.uid}")] for n,r in companions[:12] if re.fullmatch(r"[A-Za-z0-9_-]{1,62}",r.uid)] + rows
+            else:
+                multipart_note = "No other matching part is currently listed. This is not a complete download."
+        except Exception:
+            log.exception("Could not load split file companions")
+            multipart_note = "Check the film's file list for all matching parts."
+    cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer, multipart_note=multipart_note)
     if len(cap) > 1024:
         cap = cap[:1020] + "…"
 
@@ -691,7 +714,7 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
                 if src and getattr(src,"empty",False):await observe_source(ctx,rec,"missing")
                 if rec.tg_file_id:
                     sent=await client.send_cached_media(chat_id,rec.tg_file_id,caption=cap,parse_mode=HTML,
-                        protect_content=bool(s.get("protect",False)),reply_markup=kb(file_action_rows(rec.uid)))
+                        protect_content=bool(s.get("protect",False)),reply_markup=kb(rows))
                     if sent:break
                 await client.send_message(chat_id, "This file is currently unavailable from its storage channel. Its record has been retained for recovery. Try another version.")
                 return False
@@ -705,7 +728,7 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
             await remember(ctx.store,rec,src)
             await observe_source(ctx,rec,"verified")
             if getattr(src,"caption",None):
-                cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer, source_caption=src.caption)
+                cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer, source_caption=src.caption, multipart_note=multipart_note)
                 if len(cap)>1024: cap=cap[:1020]+"…"
             if not rec.size or rec.size <= 0:
                 s_media = getattr(src, "document", None) or getattr(src, "video", None) or getattr(src, "audio", None)
@@ -716,7 +739,7 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
                     ctx.variant_cache.invalidate(rec.film)
             try:
                 sent = await src.copy(chat_id, caption=cap, parse_mode=HTML, protect_content=bool(s.get("protect", False)),
-                                      reply_markup=kb(file_action_rows(rec.uid)))
+                                      reply_markup=kb(rows))
             except (RPCError, ValueError) as me:
                 if _markup_error(me) or isinstance(me, ValueError):
                     plain_cap = _plain(cap)
@@ -724,7 +747,7 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
                         plain_cap = plain_cap[:1020] + "…"
                     sent = await src.copy(chat_id, caption=plain_cap, parse_mode=ParseMode.DISABLED,
                                           protect_content=bool(s.get("protect", False)),
-                                          reply_markup=kb(file_action_rows(rec.uid)))
+                                          reply_markup=kb(rows))
                 else:
                     raise
             if sent:
@@ -2577,6 +2600,9 @@ def _media_of(m):
         return None, None
     name = getattr(media, "file_name", None) or ""
     ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    from multipart_release import split_part
+    if split_part(name):
+        return media, "split"
     if m.video or ext in VIDEO_EXTS or ext in SUB_EXTS or str(getattr(media, "mime_type", "") or "").startswith("video/"):
         return media, ext
     return None, None

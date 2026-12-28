@@ -68,9 +68,12 @@ def _today() -> str:
     return date.today().isoformat()
 
 
-def dupe_key(film: str, size: int, ext: str | None, langs) -> tuple:
+def dupe_key(film: str, size: int, ext: str | None, langs, name="", uid=None) -> tuple:
     """Same film + exact same byte size = the same file. Subtitles also need the same language, so two
     different-language subtitle files that happen to be the same size are never mistaken for twins."""
+    from multipart_release import split_part
+    if split_part(name) or (ext or "").upper() == "SPLIT":
+        return (film, size, "multipart", uid or name)
     return (film, size, tuple(langs) if (ext or "").lower() in SUB_EXTS else None)
 
 
@@ -112,7 +115,7 @@ class MemoryStore:
         have: dict[tuple, str] = {}
         for r in self.files.values():
             if r.size:
-                have.setdefault(dupe_key(r.film, r.size, r.ext, r.langs), r.uid)
+                have.setdefault(dupe_key(r.film, r.size, r.ext, r.langs, r.name, r.uid), r.uid)
         for r in recs:
             if r.uid in self.files:
                 known += 1
@@ -123,7 +126,7 @@ class MemoryStore:
                 if r.caption:
                     old.caption = r.caption
                 continue
-            key = dupe_key(r.film, r.size, r.ext, r.langs)
+            key = dupe_key(r.film, r.size, r.ext, r.langs, r.name, r.uid)
             if r.size and (key in have or key in seen) and not (r.ch in recovery_channels and r.tg_file_id):
                 look.append((r, have.get(key) or seen[key]))
                 continue
@@ -203,7 +206,7 @@ class MemoryStore:
         for r in sorted(self.files.values(), key=lambda r: (r.film, r.size, r.uid)):
             if not r.size:
                 continue
-            key = dupe_key(r.film, r.size, r.ext, r.langs)
+            key = dupe_key(r.film, r.size, r.ext, r.langs, r.name, r.uid)
             if key in first:
                 if len(out) >= limit:
                     break
@@ -653,8 +656,8 @@ class MemoryStore:
     async def existing_lookalike(self, rec):
         if not rec.size:
             return None
-        key = dupe_key(rec.film,rec.size,rec.ext,rec.langs)
-        return next((r.uid for r in self.files.values() if r.uid != rec.uid and r.size and dupe_key(r.film,r.size,r.ext,r.langs)==key),None)
+        key = dupe_key(rec.film,rec.size,rec.ext,rec.langs,rec.name,rec.uid)
+        return next((r.uid for r in self.files.values() if r.uid != rec.uid and r.size and dupe_key(r.film,r.size,r.ext,r.langs,r.name,r.uid)==key),None)
 
     async def seen_file_ids(self, uids):
         return set(uids) & (self.files.keys() | self.skipped.keys())
@@ -733,11 +736,11 @@ class MongoStore:
         if sized:
             async for d in self.db.files.find({"f": {"$in": list({r.film for r in sized})},
                                                "z": {"$in": list({r.size for r in sized})}},
-                                              {"f": 1, "z": 1, "x": 1, "l": 1}):
-                existing.setdefault(dupe_key(d["f"], d["z"], d.get("x"), d.get("l", ())), d["_id"])
+                                              {"f": 1, "z": 1, "x": 1, "l": 1, "n": 1}):
+                existing.setdefault(dupe_key(d["f"], d["z"], d.get("x"), d.get("l", ()), d.get("n", ""), d["_id"]), d["_id"])
         new, look, seen = [], [], {}
         for r in fresh:
-            key = dupe_key(r.film, r.size, r.ext, r.langs)
+            key = dupe_key(r.film, r.size, r.ext, r.langs, r.name, r.uid)
             if r.size and (key in existing or key in seen) and not (r.ch in recovery_channels and r.tg_file_id):
                 look.append((r, existing.get(key) or seen[key]))    # same film, same byte size: a re-upload
                 continue
@@ -848,7 +851,7 @@ class MongoStore:
         def flush() -> None:
             first: dict[tuple, str] = {}
             for d in group:
-                k = dupe_key(d["f"], d["z"], d.get("x"), d.get("l", ()))
+                k = dupe_key(d["f"], d["z"], d.get("x"), d.get("l", ()), d.get("n", ""), d["_id"])
                 if k in first:
                     out.append({"uid": d["_id"], "film": d["f"], "size": d["z"], "name": d.get("n", ""),
                                 "ch": d.get("c", 0), "mid": d.get("m", 0), "keep": first[k]})
@@ -1408,9 +1411,9 @@ class MongoStore:
     async def existing_lookalike(self, rec):
         if not rec.size:
             return None
-        key = dupe_key(rec.film,rec.size,rec.ext,rec.langs)
-        async for d in self.db.files.find({"f":rec.film,"z":rec.size},{"f":1,"z":1,"x":1,"l":1}):
-            if d["_id"] != rec.uid and dupe_key(d["f"],d["z"],d.get("x"),d.get("l",()))==key:
+        key = dupe_key(rec.film,rec.size,rec.ext,rec.langs,rec.name,rec.uid)
+        async for d in self.db.files.find({"f":rec.film,"z":rec.size},{"f":1,"z":1,"x":1,"l":1,"n":1}):
+            if d["_id"] != rec.uid and dupe_key(d["f"],d["z"],d.get("x"),d.get("l",()),d.get("n",""),d["_id"])==key:
                 return d["_id"]
         return None
 
