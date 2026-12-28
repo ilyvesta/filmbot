@@ -173,9 +173,9 @@ def results_screen(hits: list[tuple[str, str, int]], page: int, query: str, corr
     return text, rows
 
 
-def part_button_prefix(rec):
+def part_button_suffix(rec):
     part = split_part(getattr(rec, "name", ""))
-    return f"Part {part.number:03d} · {part.label} · " if part else ""
+    return f" · Part {part.number:03d}" if part else ""
 
 
 def film_screen(title: str, year: int | None, variants: list, page: int, can_back: bool,
@@ -203,16 +203,14 @@ def film_screen(title: str, year: int | None, variants: list, page: int, can_bac
     else:
         if any(variants[i].codec == "x265" for i in shown):
             lines.append("<i>x265 files may need VLC or MX Player on some phones and players.</i>")
-        if any(split_part(getattr(variants[i], "name", "")) for i in shown):
-            lines.append("Split files: download every part with the same release code.")
         lines.append("Tap a version to receive it.")
     text = "\n".join(lines)
     pick = "rd" if mode == "remove" else "s"
     rows: Rows = []
     if series_group:
         rows.append([Btn("Click here for our series group", url=series_group)])
-    rows += [[Btn((part_button_prefix(variants[i]) + button_label(variants[i].res, variants[i].src, variants[i].codec, variants[i].size,
-                               variants[i].langs, variants[i].tags, variants[i].ext, variants[i].grp)) or "File",
+    rows += [[Btn((button_label(variants[i].res, variants[i].src, variants[i].codec, variants[i].size,
+                               variants[i].langs, variants[i].tags, variants[i].ext if not split_part(getattr(variants[i], "name", "")) else None, variants[i].grp) + part_button_suffix(variants[i])) or "File",
                    f"{pick}:{i}")] for i in shown]
     if pager(page, pages, "v"):
         rows.append(pager(page, pages, "v"))
@@ -278,7 +276,7 @@ def caption(title: str, year: int | None, rec, minutes: int, footer: str | None 
         raw_name = rec.name
     cap = f"<code>{escape(raw_name)}</code>"
     if part:
-        cap += f"\n\n<b>Split file · Part {part.number:03d} · {part.label}</b>\n{escape(instructions(part))}"
+        cap += f"\n\n{escape(instructions(part))}"
         if multipart_note:
             cap += "\n" + escape(multipart_note)
     if minutes:
@@ -730,12 +728,12 @@ def survey_screen(step: int, extra: str = "") -> tuple[str, Rows]:
     if step == 0:
         text = (
             "📊 <b>Community Survey (1/4) — Gender</b>\n\n"
-            "Help us understand our community to serve you better! Your answers are completely anonymous."
+            "Optional. Answers are stored without your user ID."
         )
         rows: Rows = [
             [Btn("Male", "sv:0:Male"), Btn("Female", "sv:0:Female")],
             [Btn("Prefer not to say", "sv:0:Prefer not to say")],
-            [Btn("‹ Cancel", "nav:home")]
+            [Btn("Skip survey", "invite:skip")]
         ]
         return text, rows
     elif step == 1:
@@ -745,6 +743,7 @@ def survey_screen(step: int, extra: str = "") -> tuple[str, Rows]:
             [Btn("25–34", "sv:1:25-34"), Btn("35+", "sv:1:35+")],
             [Btn("Prefer not to say", "sv:1:Prefer not to say")]
         ]
+        rows.append([Btn("Skip survey", "invite:skip")])
         return text, rows
     elif step == 2:
         if extra.startswith("az:"):
@@ -756,6 +755,7 @@ def survey_screen(step: int, extra: str = "") -> tuple[str, Rows]:
                 pair = [Btn(c, f"sv:2:{c}") for c in cands[i:i + 2]]
                 rows.append(pair)
             rows.append([Btn("‹ Common Countries", "sv:2:main")])
+            rows.append([Btn("Skip survey", "invite:skip")])
             return text, rows
         text = "📊 <b>Community Survey (3/4) — Country</b>\n\nWhere are you tuning in from?"
         rows = []
@@ -763,6 +763,7 @@ def survey_screen(step: int, extra: str = "") -> tuple[str, Rows]:
             rows.append([Btn(c, f"sv:2:{c}") for c in SURVEY_COUNTRIES[i:i + 2]])
         rows.append([Btn("🌍 Browse All Countries (A–Z)", "sv:2:az")])
         rows.append([Btn("Other / Prefer not to say", "sv:2:Other")])
+        rows.append([Btn("Skip survey", "invite:skip")])
         return text, rows
     elif step == 3:
         text = "📊 <b>Community Survey (4/4) — Discovery</b>\n\nHow did you discover Éric Rohmer?"
@@ -773,12 +774,12 @@ def survey_screen(step: int, extra: str = "") -> tuple[str, Rows]:
             [Btn("TikTok / Instagram / X", "sv:3:Social Media")],
             [Btn("Other", "sv:3:Other")]
         ]
+        rows.append([Btn("Skip survey", "invite:skip")])
         return text, rows
     else:
         text = (
             "✅ <b>Thank you for participating!</b>\n\n"
-            "Your anonymous answers help us understand where to optimize server routes, what content to curate, "
-            "and how to grow our movie collection for you."
+            "Thanks for helping us improve."
         )
         rows = [[Btn("‹ Home", "nav:home")]]
         return text, rows
@@ -797,6 +798,7 @@ def survey_az_buckets_screen() -> tuple[str, Rows]:
     for b_row in buckets:
         rows.append([Btn(letter, f"sv:2:az:{letter.lower()}") for letter in b_row])
     rows.append([Btn("‹ Back to Common Countries", "sv:2:main")])
+    rows.append([Btn("Skip survey", "invite:skip")])
     return text, rows
 
 

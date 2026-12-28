@@ -38,13 +38,16 @@ class MultipartTests(unittest.IsolatedAsyncioTestCase):
 
     def test_caption(self):
         one=self.rec("a",".mkv.001")
-        cap=ui.caption("Example",2025,one,10,source_caption="Wrong release",multipart_note="Indexed parts: 001, 002.")
+        cap=ui.caption("Example",2025,one,10,source_caption="Wrong release",multipart_note="Some parts appear to be missing.")
         self.assertIn(one.name,cap)
-        self.assertIn("Renaming a part does not join",cap)
-        self.assertIn("Indexed parts: 001, 002",cap)
+        self.assertIn("Combine files",cap)
+        self.assertNotIn(split_part(one.name).label,cap)
+        self.assertIn("Some parts appear to be missing.",cap)
         _,rows=ui.film_screen("Example",2025,[one,self.rec("b",".mkv.002")],0,False)
         self.assertIn("Part 001",rows[0][0].text)
         self.assertIn("Part 002",rows[1][0].text)
+        self.assertTrue(rows[0][0].text.endswith("Part 001"))
+        self.assertNotIn(split_part(one.name).label,rows[0][0].text)
 
     def test_ingestion(self):
         from handlers import _media_of
