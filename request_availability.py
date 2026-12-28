@@ -16,6 +16,7 @@ from group_search import normalize_quality
 # Reviewed request spellings; date is part of the identity. Do not silently
 # apply generic fuzzy search corrections or relax an explicitly requested year.
 REVIEWED = {
+    "michael jackson 2026": ("Michael", 2026),
     "x men days of the future past": ("X-Men: Days of Future Past", 2014),
     "snakes in a plane": ("Snakes on a Plane", 2006),
     "cloned tyrone": ("They Cloned Tyrone", 2023),
