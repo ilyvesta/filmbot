@@ -41,11 +41,15 @@ PREFIX_SCOPE="prefix-audit"
 HURT_SCOPE="hurt-locker"
 LEADING_PROMOS_SCOPE="leading-promos"
 LEADING_PROMOS_QUERY=r"^\s*@?(?:BM[ ._-]+Links|CVM|Movies)(?:[ ._\-:|]|$)"
-PREFIX_SCOPES=(PREFIX_SCOPE,HURT_SCOPE,LEADING_PROMOS_SCOPE)
+PROMO_FOLLOWUP_SCOPE="promo-followup"
+PROMO_FOLLOWUP_QUERY=r"^\s*@?(?:F[ &._]+T|CT(?:™️?|TM)|Cinema[ ._-]+Company|DVDWO(?:RLD)?|RWD|HCF|AM|CW|CB[ ._-]+Netflix|mal[ ._-]+mm|MS[ ._-]+4U|Cinema[ ._-]+(?:World|villa)|Cinemaa[ ._-]+Company|WorldCinemaToday|All[ ._-]+Movies|AMH|MAPTAP|Ccineclub|DVDWOPW|MASHOBUC|MoviesHub|MOLLYWO|Erotic[ ._-]+MM|PM[ ._-]+All|Rated[ ._-]+X|uteam|Colorkannadi[ ._-]+Moviezz|Mammookka[ ._-]+Media|Mc[ ._-]+Moviez|Mollywood[ ._-]+1|Movie[ ._-]+Blasters1)(?:[ ._\-:|]|$)"
+MHJ_PROMO_QUERY=r"^\s*M[ ._-]+HJ(?:[ ._\-:|]|$)"
+PREFIX_SCOPES=(PREFIX_SCOPE,HURT_SCOPE,LEADING_PROMOS_SCOPE,PROMO_FOLLOWUP_SCOPE)
 HURT_SOURCE_IDS=tuple(film_id(normalize(t),y) for t,y in (("Infotainment The Hurt Locker",2008),("GC The Hurt Locker",2008),("Film pok The Hurt Locker",2008),("The Hurt Locker",2009)))
 # Candidate source labels observed in live catalogue rows. These are only a
 # scan filter; they are NEVER sufficient to authorize a title change.
 PREFIX_TITLE_QUERY=r"^(?:@|[|]|The Hurt Locker$|www[ ._-]+[^ ]+|(?:Moviesz|HDT|V|NewRelease|CG|DSG|KDG|OB|Le Mas|TMW CH|Kande76|DVDWO|DVDWORLD|FL|MF|CB|MC|MoviesClub|MW|WML|Movie Fanatics|Vaker Media|CVM|Jesseverse|Troll Movies|Cinema kottaka|Moviez India|Kdash movies|And Flix|Cinimaa In|TR Malayalam|Emp official|Infotainment|GC|Film pok|B|I M D B|Channel|Telegram|Tg|Join|BM Links|Cinema Beacon|Cine Beacon|Film Corner Tg|MOHLK MG|R A R B G|RARBG|Tamilrockers|Tamil|Telugu|Malayalam|Kannada|Hindi|X265|MJ Linkz|Linkz|Links|Mallu Movies|Movies|MC 4U|Mc South|C V|Company|New|Moviez|Team HDT|Movie Bazar|Ali 786|Adult MovieX|MM|FBM|Gx Movies|OMKV Movies|E4E|WMR|CK|CC|MoviezzClub|ML|TM LMO|Cinematic world|Mc Media|Horror Box|Rarefilms|PM Linkz|TamilDubbed|DVDD World|Moviez Time|SF Links|cinemaathattakam chanel|a2z moviez|Movies Trigger|Mallu Rockers|bb movie|Sinhala Movies|CinemaBucket|PM Mallu|ACF movies|mw linkz|mv pd|cb linkz|hezz movies|cb links|pm old|movie collectionx|cinema villa|c4 villa|mmmoviemaniac|cinema petty|mc bollywood|mc linkzz|telugupalaka ht|yt movies|gd cs|f khj|movie fanatics|tamilmv live|cinemagramz new|country fellows|el chats|fp mg|mm all|mt new|pf hw|pm tamil|swm links|uhd moviess)(?:[ ._-]|$))"
+PREFIX_TITLE_QUERY=f"(?:{PREFIX_TITLE_QUERY}|{PROMO_FOLLOWUP_QUERY}|{MHJ_PROMO_QUERY})"
 TARGETED_PATH=Path(__file__).with_name("targeted-movie-repairs.json")
 
 def targeted_rows(scope):
@@ -488,6 +492,11 @@ async def preview(ctx,client,cfg,mappings,status,plan=None,scope=None):
             query["_id"]={"$in":list(HURT_SOURCE_IDS),**query.get("_id",{})}
         elif plan.get("scope")==LEADING_PROMOS_SCOPE:
             query["t"]={"$regex":LEADING_PROMOS_QUERY,"$options":"i"}
+        elif plan.get("scope")==PROMO_FOLLOWUP_SCOPE:
+            # Most M HJ identities are undated TV episodes, not film repair
+            # candidates. Only existing dated identities enter this preview.
+            query["$or"]=[{"t":{"$regex":PROMO_FOLLOWUP_QUERY,"$options":"i"}},
+                          {"t":{"$regex":MHJ_PROMO_QUERY,"$options":"i"},"y":{"$type":"number"}}]
         elif prefix_only: query["t"]={"$regex":PREFIX_TITLE_QUERY,"$options":"i"}
         sources=[d async for d in db.films.find(query).sort("_id",1).limit(PAGE_SIZE)]
         if not sources:
@@ -874,7 +883,7 @@ async def command(ctx,client,args,say):
             await _edit(status,"Catalogue audit could not complete. No writes performed.",None)
         return
     if action not in ("preview","apply","resume",*PREFIX_SCOPES,*TARGETED_SCOPES):
-        await say("/filmrepair targeted · /filmrepair aliases · /filmrepair timestamps · /filmrepair promos · /filmrepair prefix-audit · /filmrepair leading-promos · /filmrepair hurt-locker · /filmrepair all · /filmrepair apply TOKEN · /filmrepair resume · /filmrepair status · /filmrepair stop · /filmrepair discard"); return
+        await say("/filmrepair targeted · /filmrepair aliases · /filmrepair timestamps · /filmrepair promos · /filmrepair prefix-audit · /filmrepair leading-promos · /filmrepair promo-followup · /filmrepair hurt-locker · /filmrepair all · /filmrepair apply TOKEN · /filmrepair resume · /filmrepair status · /filmrepair stop · /filmrepair discard"); return
     ctx.maintenance="filmrepair"; ctx.filmrepair_stop=False
     try:
         cfg=await ctx.store.settings(); mappings=read_manifest()
