@@ -8,6 +8,7 @@ on:
       - 'engagement_invites.py'
       - 'ctx.py'
       - 'store.py'
+      - 'request_resolution.py'
       - 'handlers.py'
       - 'ui.py'
       - 'multipart_release.py'
