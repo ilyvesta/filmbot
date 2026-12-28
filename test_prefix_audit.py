@@ -202,3 +202,114 @@ class LeadingPromoRepairTests(unittest.TestCase):
             self.assertIsNotNone(re.search(LEADING_PROMOS_QUERY,text,re.I))
         for text in ("The Movies","Movie Fanatics Notebook","Cinematic World Notebook","CVMore Story"):
             self.assertIsNone(re.search(LEADING_PROMOS_QUERY,text,re.I))
+
+class December28PromoTests(unittest.TestCase):
+    def test_new_exact_source_forms(self):
+        from parse import parse_filename
+        from film_repair import PROMO_FOLLOWUP_QUERY,MHJ_PROMO_QUERY
+        cases=[
+            ("F&T Super Deluxe","F&T_Super_Deluxe_2021_Telugu_Org_Vers_1080p_HEVC.mkv","Super Deluxe",2021),
+            ("CT™️ War And Peace","CT™️_War_And_Peace_1956_1080p_BRRip.mkv","War And Peace",1956),
+            ("Cinema Company Ezra","Cinema_Company Ezra (2017) Malayalam DVDRip x264.mkv","Ezra",2017),
+            ("DVDWO Praja","DVDWO Praja (2001) Malayalam HDRip X264.mkv","Praja",2001),
+            ("DVDWORLD Mumbai Police","DVDWORLD Mumbai Police 2013 malayalam 720p.mp4","Mumbai Police",2013),
+            ("RWD My Sassy Girl","RWD.My.Sassy.Girl.2001.1080p.BluRay.mkv","My Sassy Girl",2001),
+            ("HCF Evil Dead 2","HCF_Evil Dead 2(1987)English_720p.mkv","Evil Dead 2",1987),
+            ("Cw Thatrom Thookrom","@CW_THATROM_THOOKROM_2020_Tamil_WEB_DL_720p.mkv","Thatrom Thookrom",2020),
+            ("CB NETFLIX Geralds Game","@CB_NETFLIX.Geralds.Game.2017.720p.WEBRip.mkv","Geralds Game",2017),
+            ("mal mm Chess","@mal_mm.Chess.2006.HDRip.h264.mp4","Chess",2006),
+            ("MS 4U Judwaa","@MS_4U Judwaa (1997) 720p DVdrip.mkv","Judwaa",1997),
+            ("AM It Chapter Two","@AM_ It Chapter Two (2019) BDRip x264.mkv","It Chapter Two",2019),
+            ("AM Eternals","AM_Eternals.2021.480p.WEB-DL.mkv","Eternals",2021),
+            ("M HJ So I Married the Anti-fan","M.HJ.So.I.Married.the.Anti-fan.2016.480p.mp4","So I Married the Anti-fan",2016),
+        ]
+        for old,raw,title,year in cases:
+            with self.subTest(raw=raw):
+                parsed=parse_filename(raw)
+                self.assertEqual((normalize(parsed.title),parsed.year,parsed.kind),(normalize(title),year,"movie"))
+                self.assertTrue(re.search(PREFIX_TITLE_QUERY,old,re.I))
+                self.assertTrue(re.search(PROMO_FOLLOWUP_QUERY,old,re.I) or re.search(MHJ_PROMO_QUERY,old,re.I))
+                row=file(raw,x=parsed.ext,cap="[HM]."+raw)
+                a,why=proposed_prefix_move(source(old,year),row,{})
+                self.assertIsNone(why)
+                self.assertEqual(a["target"],film_id(normalize(title),year))
+                self.assertTrue(a["require_existing"] and a["require_video_evidence"])
+                self.assertIsNone(proposed_prefix_move(source(old,year+1),row,{})[0])
+                self.assertIsNone(proposed_prefix_move(source(old,year),{**row,"cap":"Different title (2020)"},{})[0])
+
+    def test_ambiguous_words_and_delimiters_are_preserved(self):
+        from parse import strip_audited_prefix,parse_filename
+        for raw in ("AM_I_OK_2022_720p.mkv","AM_Radio.2021.720p.mkv",
+                    "AM_Eternals.2018.480p.mkv","AM_Unknown.2020.720p.mkv",
+                    "F&T Actual Film 2020 720p.mkv","RWD Actual Film 2020 720p.mkv",
+                    "HCF Actual Film 2020 720p.mkv","CW Actual Film 2020 720p.mkv",
+                    "Cinema Company.2012.720p.mkv","@CB_NETFLIX_Unknown.mkv",
+                    "DVDWORLD 2014 720p.mkv","CT™_Unknown.mkv"):
+            with self.subTest(raw=raw):
+                self.assertEqual(strip_audited_prefix(raw),raw)
+        self.assertEqual(normalize(parse_filename("AM_I_OK_2022_720p.mkv").title),"am i ok")
+
+    def test_mhj_episode_markers_routed_to_series_without_film_move(self):
+        from parse import parse_filename
+        for raw,title,episode in [
+            ("m.hj.Hide.and.Seek.E05-E06.mkv","Hide and Seek",5),
+            ("M.HJ.My.Friend.is.an.Alien.E10-480p.WEB-DL.KS.mkv","My Friend is an Alien",10),
+            ("M.hj.Nokdu Flower.E13-14.mkv","Nokdu Flower",13),
+            ("M.HJ.MOTHER.E5.MKV","Mother",5),
+        ]:
+            with self.subTest(raw=raw):
+                p=parse_filename(raw)
+                self.assertEqual((normalize(p.title),p.kind,p.episode),(normalize(title),"series",episode))
+                self.assertIsNone(proposed_prefix_move(source("M HJ "+title,None),file(raw),{})[0])
+        # No guessing that a bare number is an episode.
+        self.assertEqual(parse_filename("m.hj.Pink Lipstick 112 480p dubbed.mkv").kind,"movie")
+
+    def test_second_sweep_verified_source_forms(self):
+        from parse import parse_filename
+        from film_repair import PROMO_FOLLOWUP_QUERY
+        cases=[
+            ('ALL Movies Gunjan Saxena The Kargil Girl', 'ALL_Movies_Gunjan_Saxena_The_Kargil_Girl_2020_NF_WEBDL_AAC_x264.mkv', 'Gunjan Saxena The Kargil Girl', 2020, 2020),
+            ('AMH Justice League', 'AMH Justice League 2017 720p BluRay x264.MKV', 'Justice League', 2017, 2017),
+            ('Ccineclub-Thaamirabharani', 'Ccineclub-Thaamirabharani_2008_Tamil_Movie.mp4', 'Thaamirabharani', 2008, 2008),
+            ('Cinema villa THE BODY', 'Cinema_villa THE BODY (2019) Hindi HDRip.mkv', 'The Body', 2019, 2019),
+            ('Cinema world Spyder', 'Cinema world_Spyder (2017) Malayalam @popcorntimeofficial.mkv', 'Spyder', 2017, 2017),
+            ('Cinemaa Company Inferno', 'Cinemaa_Company Inferno 1980 BluRay 720p AsOri (AtlaN64.Com).mkv', 'Inferno', 1980, 1980),
+            ('colorkannadi moviezz Size Zero', '@colorkannadi_moviezz Size Zero (2015) Tamil HDRip.mkv', 'Size Zero', 2015, 2015),
+            ('DVDWOPW Kappela', 'DVDWOPW Kappela.2020.Mal.720p.WEB-DL.HEVC @mpeg7.mkv', 'Kappela', 2020, 2020),
+            ('erotic mm Basic Instinct', '@erotic_mm.Basic.Instinct.1992.480p.BRRip.x264.Esub.mkv', 'Basic Instinct', 1992, 1992),
+            ('Mammookka Media Kasaba', '@Mammookka_Media - Kasaba(2016)[MLM]DVDRip.mkv', 'Kasaba', 2016, 2016),
+            ('MAPTAP Deva', 'MAPTAP Deva (1995)Full movie HDRip .mp4', 'Deva', 1995, 1995),
+            ('MASHOBUC Three Billboards Outside Ebbing Missouri', 'MASHOBUC_Three_Billboards_Outside_Ebbing_Missouri_2017_480p.mkv', 'Three Billboards Outside Ebbing Missouri', 2017, 2017),
+            ('Mc Moviez Van Helsing', '@Mc_Moviez Van Helsing [2004] BDRip [Tamil _ Telugu].mkv', 'Van Helsing', 2004, 2004),
+            ('MOLLYWO Pulimurugan', '@MOLLYWO_Pulimurugan_2016_Malayalam_BLU_RAY_1080p_x265_HEVC_AAC.mkv', 'Pulimurugan', 2016, 2016),
+            ('mollywood 1 Under World', '@mollywood_1 Under World 2019 Malayalam.mkv', 'Under World', 2019, 2019),
+            ('Movie Blasters1 Sulthan', '@Movie_Blasters1 Sulthan(2021)Tamil.720p HDRip.AVC.DDP5.1.mkv', 'Sulthan', 2021, 2021),
+            ('MoviesHub SARPATTA PARAMBARAI', 'MoviesHub_SARPATTA_PARAMBARAI_2021_Tamil_HQ_HDRip_250MB_x264_AAC.mkv', 'Sarpatta Parambarai', 2021, 2021),
+            ('Pm All Ala Vaikunthapurramloo', 'Pm_All Ala Vaikunthapurramloo (2020) HD.MKV', 'Ala Vaikunthapurramloo', 2020, 2020),
+            ('Rated X Obsessed', '@Rated_X Obsessed.2014.720p.BluRay.mkv', 'Obsessed', 2014, 2014),
+            ('WorldCinemaToday Fast And Furious 6', 'WorldCinemaToday_Fast_And_Furious_6_2013_Tamil_Dubbed_Full_Movie.mkv', 'Fast And Furious 6', 2013, 2013),
+            ('uTEAM Find Me Guilty', 'uTEAM_Find_Me_Guilty_2006_BRRip.mp4', 'Find Me Guilty', 2006, 2006),
+        ]
+        for old,raw,title,year,source_year in cases:
+            with self.subTest(raw=raw):
+                parsed=parse_filename(raw)
+                self.assertEqual((normalize(parsed.title),parsed.year,parsed.kind),(normalize(title),year,"movie"))
+                self.assertTrue(re.search(PROMO_FOLLOWUP_QUERY,old,re.I))
+                a,why=proposed_prefix_move(source(old,source_year),file(raw,x=parsed.ext),{})
+                self.assertIsNone(why)
+                self.assertEqual(a["target"],film_id(normalize(title),year))
+                self.assertTrue(a["require_existing"] and a["require_video_evidence"])
+
+    def test_second_sweep_ordinary_titles_and_numeric_title(self):
+        from parse import strip_audited_prefix,parse_filename
+        for raw in ("All Movies Ever Made.2020.720p.mkv", "Cinema World.2020.720p.mkv",
+                    "Cinema World Actual Film.2020.720p.mkv", "Rated X.2000.720p.mkv",
+                    "PM All Actual Film.2020.720p.mkv", "AMHExtra Actual Film.2020.720p.mkv",
+                    "WorldCinemaToday.2020.720p.mkv", "@Mammookka_MediaExtra.Film.2020.mkv",
+                    "DVDWORLD 2014 720p.mkv"):
+            self.assertEqual(strip_audited_prefix(raw),raw,raw)
+        raw="DVDWORLD 1983 2014 Malayalam movie 480p 400 mb.mp4"
+        self.assertEqual((normalize(parse_filename(raw).title),parse_filename(raw).year),("1983",2014))
+        a,why=proposed_prefix_move(source("DVDWORLD 1983",2014),file(raw,x="MP4"),{})
+        self.assertIsNone(why)
+        self.assertEqual(a["target"],film_id("1983",2014))
