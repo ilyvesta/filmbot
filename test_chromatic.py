@@ -73,4 +73,15 @@ class ChromaticTests(unittest.TestCase):
         with patch.dict("os.environ",{"CINECHROMA_API_KEY":"secret","CHROMATIC_ENABLED":"yes"},clear=True):
             self.assertTrue(rt.enabled())
 
+    def test_private_pilot(self):
+        import chromatic_runtime as rt
+        ctx=N(cfg=N(admins={7}),banned={9})
+        with patch.dict("os.environ",{},clear=True):
+            self.assertTrue(rt.allowed(ctx,7))
+            self.assertFalse(rt.allowed(ctx,8))
+            self.assertFalse(rt.allowed(ctx,9))
+        with patch.dict("os.environ",{"CHROMATIC_PUBLIC":"yes"},clear=True):
+            self.assertTrue(rt.allowed(ctx,8))
+            self.assertFalse(rt.allowed(ctx,9))
+
 if __name__=="__main__":unittest.main()

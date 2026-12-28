@@ -6,6 +6,8 @@ ENC=re.compile(r"(?i)(?:[-._ ])(psa|pahe(?:\.in)?)(?:\.(?:mkv|mp4))?$")
 def norm(x):return str(x or "").casefold().strip()
 def get(r,a,b):return getattr(r,a,getattr(r,b,None))
 def sig(r):
+    from multipart_release import split_part
+    if split_part(getattr(r,"name","")):return None
     if getattr(r,"adopted",False) or getattr(r,"special",False):return None
     size=int(getattr(r,"size",0) or 0)
     if size<=0:return None

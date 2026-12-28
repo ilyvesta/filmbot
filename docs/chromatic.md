@@ -44,7 +44,7 @@ Workflow is manually repeatable after integration; normal branch pushes run only
 2. Merge only after active FilmBot indexing/recovery can tolerate a restart.
 3. Add CINECHROMA_API_KEY to Render as a secret and CHROMATIC_ENABLED=yes,
    optionally CHROMATIC_NOTICE_HOUR=19 (0–23, Lagos).
-4. Deploy and test with a small opt-in audience. Inspect logs, privately test play,
+4. Leave CHROMATIC_PUBLIC unset (administrator-only pilot; commands are hidden from the global menu). Deploy and test as an administrator. When provider-use conditions and live tests are satisfied, turn CHROMATIC_PUBLIC=yes for free public opt-in access. Inspect logs, privately test play,
    scoring, subscriptions and real reminder delivery. No existing users are enrolled.
 5. To disable, remove CHROMATIC_ENABLED or set no, then deploy safely. No game writes
    or game handlers happen when disabled, and historical scores remain private.

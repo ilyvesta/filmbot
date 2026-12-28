@@ -22,6 +22,12 @@ NOTICE_BATCH=25
 def enabled():
     return os.environ.get("CHROMATIC_ENABLED","").lower() == "yes" and bool(os.environ.get("CINECHROMA_API_KEY"))
 
+def public_enabled():
+    return os.environ.get("CHROMATIC_PUBLIC","").lower()=="yes"
+
+def allowed(ctx,uid):
+    return uid not in ctx.banned and (public_enabled() or uid in ctx.cfg.admins)
+
 def current_day():
     return datetime.now(LAGOS).date().isoformat()
 
@@ -178,6 +184,10 @@ class Game:
                         if uid in self.ctx.banned:
                             await self.players.update_one({"_id":uid},{"$set":{"subscribed":False}})
                             continue
+                        if not allowed(self.ctx,uid):
+                            # Retain opt-in state but advance this day's claim while the private pilot is active.
+                            await self.players.update_one({"_id":uid,**criteria},{"$set":{"last_notice_day":day}})
+                            continue
                         # At most one send per player/day even after restart. A failed send is not retried.
                         claim=await self.players.update_one({"_id":uid,**criteria},{"$set":{"last_notice_day":day}})
                         if not claim.modified_count:continue
@@ -202,8 +212,9 @@ def register(client,ctx):
     game=Game(ctx)
 
     async def command(client,message):
-        if not message.from_user or message.from_user.id in ctx.banned:return
+        if not message.from_user:return
         uid=message.from_user.id
+        if not allowed(ctx,uid):return
         cmd=message.command[0].lower()
         try:
             if cmd=="chromatic_on":
@@ -221,7 +232,7 @@ def register(client,ctx):
 
     async def callback(client,query):
         uid=query.from_user.id
-        if uid in ctx.banned or not query.message or query.message.chat.id!=uid:
+        if not allowed(ctx,uid) or not query.message or query.message.chat.id!=uid:
             await query.answer("Open the game in our private chat.",show_alert=True);return
         data=query.data
         try:
