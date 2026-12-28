@@ -221,7 +221,7 @@ async def _send_reply_prompt(client, uid, text):
 async def _claim_prompt(client, uid, cid, receipt):
     label = "Donation receipt" if receipt else "Donation follow-up"
     action = "your receipt, screenshot or payment reference" if receipt else "your message or attachment about this donation"
-    await _send_reply_prompt(client, uid, f"<b>{label}</b> · <code>{escape(cid)}</code>\n\nReply to THIS message with {action}. Ordinary searches are not forwarded. Ignore this prompt to cancel.")
+    await _send_reply_prompt(client, uid, f"<b>{label}</b> · <code>{escape(cid)}</code>\n\nReply to this message with {action}.")
 
 
 def _approval_rows(cid=None):
@@ -254,14 +254,14 @@ def _request_film_links(ctx, films):
 
 async def _request_redirect(ctx, text, decision):
     if decision.state == "unready":
-        return "The catalogue is loading. Please try again shortly.", []
+        return "FilmBot is starting up. Try again shortly.", []
     if decision.state == "series":
         return ui.series_redirect_screen(text, (await ctx.settings())["series_bot"])
     labels = ", ".join(f.label for f in decision.films[:5])
     if decision.state == "choose":
         message = f"<b>Which film?</b>\n{escape(labels)}\nSearch with the release year if you mean a different film."
     else:
-        message = f"<b>Already indexed</b>\n{escape(labels)}"
+        message = f"<b>Found in the library</b>\n{escape(labels)}"
     return message + "\nOpen the film. For another quality or edition, include it in your search.", _request_film_links(ctx, decision.films)
 
 
@@ -282,7 +282,7 @@ async def _save_film_request(ctx, client, uid, text):
 
 async def _custom_request_prompt(ctx, client, uid):
     if not await ctx.is_supporter(uid):
-        await _send(client, uid, "Custom multi-title requests are an active supporter benefit. You can still request missing titles from normal searches.", [[Btn("Support / Donate", "nav:donate")]])
+        await _send(client, uid, "Multiple requests are a supporter benefit. You can still request a film from search results.", [[Btn("Support / Donate", "nav:donate")]])
         return
     await _send_reply_prompt(client, uid, "<b>Supporter custom requests</b>\n\nReply to THIS message with one title per line (up to 20 titles per submission, 80 characters each). Include years or season/episode numbers if needed. You may submit further batches. Only request titles you could not find. Ignore this prompt to cancel.")
 
@@ -327,11 +327,11 @@ async def _supporter_reply(ctx, client, m):
         return True
     if custom:
         if not await ctx.is_supporter(uid):
-            await m.reply_text('Your supporter access is no longer active. Use normal search requests instead.')
+            await m.reply_text('Supporter access has ended. You can still request films from search results.')
             return True
         titles = [line.strip() for line in text.splitlines() if line.strip()]
         if not titles or len(titles) > 20 or any(len(t) > 80 or not core_key(normalize(t)) or t.startswith('/') for t in titles):
-            await m.reply_text('Reply to the custom request prompt with 1–20 valid titles, one per line, up to 80 characters each. Nothing was submitted.')
+            await m.reply_text('Reply with 1–20 titles, one per line (up to 80 characters each).')
             return True
         seen = set(); submitted = duplicates = notification_failed = failed = 0
         redirects = []
@@ -366,10 +366,10 @@ async def _supporter_reply(ctx, client, m):
                 notification_failed += 1
         note = f"Submitted {submitted} request(s); {duplicates} duplicate(s) skipped."
         if failed:
-            note += f" {failed} could not be saved; resend the batch to retry (saved entries are deduplicated)."
+            note += f" {failed} could not be submitted. Reply with the titles again to retry."
         if notification_failed:
-            note += f" {notification_failed} saved request(s) could not be sent to the admin inbox; they remain in the request list."
-        await m.reply_text(note + " You can reply to the custom request prompt with another batch.")
+            note += f" {notification_failed} request(s) are saved and awaiting review."
+        await m.reply_text(note + " Reply with more titles to request again.")
         for title, decision in redirects:
             body, rows = await _request_redirect(ctx, title, decision)
             await m.reply_text(body, parse_mode=HTML, reply_markup=kb(rows))
@@ -716,14 +716,14 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
                     sent=await client.send_cached_media(chat_id,rec.tg_file_id,caption=cap,parse_mode=HTML,
                         protect_content=bool(s.get("protect",False)),reply_markup=kb(rows))
                     if sent:break
-                await client.send_message(chat_id, "This file is currently unavailable from its storage channel. Its record has been retained for recovery. Try another version.")
+                await client.send_message(chat_id, "This file is unavailable. Try another version.")
                 return False
             from media_reference import remember
             source_media=getattr(src,"document",None) or getattr(src,"video",None) or getattr(src,"audio",None)
             if getattr(source_media,"file_unique_id",None)!=rec.uid:
                 log.warning("Source media identity changed; retained original record uid=%s",rec.uid)
                 await observe_source(ctx,rec,"mismatch")
-                if not quiet:await client.send_message(chat_id,"The storage reference no longer matches this file. Its record has been retained.")
+                if not quiet:await client.send_message(chat_id,"This file is unavailable. Try another version.")
                 return False
             await remember(ctx.store,rec,src)
             await observe_source(ctx,rec,"verified")
@@ -1367,6 +1367,9 @@ async def cmd_info(ctx: Ctx, client, m) -> None:
     if cmd == "help":
         t, rows = ui.help_screen(s)
         await show(t, rows)
+    elif cmd == "credits":
+        t, rows = ui.credits_screen()
+        await show(t, rows)
     elif cmd == "about":
         t, rows = ui.about_screen(s, len(ctx.index))
         await show(t, rows)
@@ -1617,6 +1620,8 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
         img = p_imgs.get(arg) or p_imgs.get("welcome") or s.get("image")
         if arg == "help":
             t, rows = ui.help_screen(s)
+        elif arg == "credits":
+            t, rows = ui.credits_screen()
         elif arg == "about":
             t, rows = ui.about_screen(s, len(ctx.index))
         elif arg == "donate":
@@ -1883,7 +1888,7 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
             compact=await ctx.compact_cards(uid)
             if arg=="compact":
                 compact=not compact; await ctx.set_compact_cards(uid,compact)
-            await edit_of(msg)("<b>Preferences</b>\n"+("Compact cards: on (text only)." if compact else "Rich cards: on when metadata is available."),[[Btn("Enable rich cards" if compact else "Use compact cards","home:compact")],[Btn("‹ Home","nav:home")]])
+            await edit_of(msg)("<b>Preferences</b>\n"+("Film cards: text only." if compact else "Film cards: posters and details."),[[Btn("Show posters and details" if compact else "Text only","home:compact")],[Btn("‹ Home","nav:home")]])
             await cb.answer(); return
         if not ctx.ready:
             await cb.answer(ui.WARMING,show_alert=True); return
@@ -4726,7 +4731,7 @@ def register(client, ctx: Ctx) -> None:
     add(MessageHandler(_bind(ctx, cmd_supporter), filters.command(["supporters", "request", "donationclaim"]) & filters.private))
     add(MessageHandler(_bind(ctx, cmd_start), filters.command("start") & filters.private))
     add(MessageHandler(_bind(ctx, on_admin_cmd), filters.command(ADMIN_CMDS) & filters.private & admins))
-    add(MessageHandler(_bind(ctx, cmd_info), filters.command(["help", "about", "discover", "donate", "survey"])))
+    add(MessageHandler(_bind(ctx, cmd_info), filters.command(["help", "about", "discover", "donate", "survey", "credits"])))
     add(MessageHandler(_bind(ctx, on_successful_payment), filters.successful_payment & filters.private))
     add(PreCheckoutQueryHandler(_bind(ctx, on_pre_checkout)))
     add(MessageHandler(_bind(ctx, on_receipt_media), filters.private & (filters.photo | filters.document | filters.video | filters.animation)))

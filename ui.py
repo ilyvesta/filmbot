@@ -98,7 +98,7 @@ def home_screen(s: dict, name: str, films: int, bot_username: str = "") -> tuple
     text = fill(s.get("welcome") or DEFAULT_WELCOME, name=escape(name or "there"), mins=s["autodelete_min"] or "a few",
                 films=f"{films:,}")
     if not s.get("welcome"):
-        text=f"<b>EXIVUM · Films</b>\n\nWelcome, {escape(name or 'there')}.\nSearch by title or discover something new.\n\n<b>{films:,}</b> indexed film identities."
+        text=f"<b>EXIVUM · Films</b>\n\nWelcome, {escape(name or 'there')}.\nSearch by title or discover something new.\n\n<b>{films:,}</b> titles."
     rows: Rows = [[Btn("🔎 Search", "home:search"), Btn("🔥 Trending", "home:pop")],
                   [Btn("✨ Recently added", "home:new"), Btn("🎲 Surprise me", "home:sur")],
                   [Btn("🔖 My watchlist", "ml")],
@@ -112,7 +112,12 @@ def home_screen(s: dict, name: str, films: int, bot_username: str = "") -> tuple
     links = [Btn(label, url=url) for label, url in s.get("links", [])]
     for i in range(0, len(links), 2):
         rows.append(links[i:i + 2])
+    rows.append([Btn("Credits", "nav:credits")])
     return text, rows
+
+
+def credits_screen() -> tuple[str, Rows]:
+    return ("<b>Credits</b>\n\nFilm information and artwork: <a href=\"https://www.themoviedb.org/\">TMDB</a>\nThis product uses the TMDB API but is not endorsed or certified by TMDB.\n\nFilm colour barcodes: <a href=\"https://cinechroma.app/\">Cinechroma</a>", [[Btn("‹ Home", "nav:home")]])
 
 
 def help_screen(s: dict) -> tuple[str, Rows]:
@@ -133,7 +138,7 @@ def discover_screen(s: dict) -> tuple[str, Rows]:
         rows.append([Btn(str(lst.get("name") or "Curated")[:28], f"dl:cur:{lst['id']}") for lst in curated[i:i + 2]])
     rows += [[Btn("Popular this week", "dl:pop")], [Btn("Recently added", "dl:new")],
              [Btn("‹ Home", "nav:home"), Btn("Close", "dx")]]
-    return "<b>Discover</b>\nBrowse instead of searching.", rows
+    return "<b>Discover</b>", rows
 
 
 def _notes(corrected: bool, query: str, year_relaxed: bool, year: int | None) -> str:
@@ -161,7 +166,7 @@ def results_screen(hits: list[tuple[str, str, int]], page: int, query: str, corr
     text = badge + _notes(corrected and not suggest and not header, query, year_relaxed, year) + head
     rows: Rows = []
     if series_group:
-        rows.append([Btn("Click here for our series group", url=series_group)])
+        rows.append([Btn("Series group", url=series_group)])
     for fid, label, n in hits[page * PAGE_FILMS:(page + 1) * PAGE_FILMS]:
         rows.append([Btn(f"{label}  ·  {n}" if n > 1 else label, f"f:{fid}")])
     if pager(page, pages, "r"):
@@ -203,12 +208,11 @@ def film_screen(title: str, year: int | None, variants: list, page: int, can_bac
     else:
         if any(variants[i].codec == "x265" for i in shown):
             lines.append("<i>x265 files may need VLC or MX Player on some phones and players.</i>")
-        lines.append("Tap a version to receive it.")
     text = "\n".join(lines)
     pick = "rd" if mode == "remove" else "s"
     rows: Rows = []
     if series_group:
-        rows.append([Btn("Click here for our series group", url=series_group)])
+        rows.append([Btn("Series group", url=series_group)])
     rows += [[Btn((button_label(variants[i].res, variants[i].src, variants[i].codec, variants[i].size,
                                variants[i].langs, variants[i].tags, variants[i].ext if not split_part(getattr(variants[i], "name", "")) else None, variants[i].grp) + part_button_suffix(variants[i])) or "File",
                    f"{pick}:{i}")] for i in shown]
@@ -249,7 +253,7 @@ def not_found_screen(query: str, series_bot: str | None = None) -> tuple[str, Ro
 def series_redirect_screen(query: str, series_target: str, is_group: bool = False) -> tuple[str, Rows]:
     if is_group and series_target.startswith("http"):
         return (f"“{escape(query)}” looks like a series. Join our series group below:",
-                [[Btn("Click here for our series group", url=series_target)]])
+                [[Btn("Series group", url=series_target)]])
     payload = encode_search(query)
     url = f"https://t.me/{series_target}" + (f"?start={payload}" if payload else "")
     return (f"“{escape(query)}” looks like a series. I only keep films here, but @{escape(series_target)} may have it.",
@@ -511,7 +515,7 @@ def mylist_screen(films: list[tuple[str, str]], page: int, cap: int, requests: l
     pages = pages_of(len(films), MYLIST_PAGE)
     page = min(max(page, 0), pages - 1)
     lines = [f"<b>My list</b>{badge}", "", f"<b>Watchlist</b>  ({len(films)} of {cap})"]
-    lines.append("Tap a film to open it." if films else "Nothing saved yet. Open any film and tap Add to watchlist.")
+    if not films: lines.append("Your watchlist is empty.")
     if requests:
         lines += ["", "<b>Your requests</b>"] + [f"• {escape(t)}" for t in requests]
         lines.append("I'll message you here when they're added.")
@@ -608,11 +612,10 @@ def contact_link(s: dict, fallback_user_id: int | None = None) -> str | None:
 def donate_screen(s: dict, methods: list[dict], wall: list[str], contact_url: str | None = None) -> tuple[str, Rows]:
     text = (
         "<b>Thank you for keeping Éric Rohmer going.</b>\n\n"
-        "Éric Rohmer is free to use, but hosting the bot, maintaining its database and expanding the film library all cost money. "
-        "Contributions help keep the service running and make room for a larger, better-maintained collection.\n\n"
+        "Your support keeps the film library free and growing.\n\n"
         "Depending on the amount and type of support, available benefits may include priority film requests, a larger watchlist, "
         "a supporter badge, extended file availability, file messages without the standard footer, and—at the qualifying level—"
-        "bypassing force-join requirements. Not every contribution includes every benefit.\n\n"
+        "access without joining extra channels. Benefits vary by contribution.\n\n"
         "Thank you for considering a contribution, whatever amount is comfortable for you."
     )
     rows: Rows = []
@@ -624,7 +627,7 @@ def donate_screen(s: dict, methods: list[dict], wall: list[str], contact_url: st
         icon = "🏦 " if m_type == "bank" else ("🪙 " if m_type == "crypto" else "💳 ")
         rows.append([Btn(f"{icon}{title}", f"dn:m:{i}")])
     rows.append([Btn(f"🌟 Supporters Wall ({len(wall)})", "dn:wall")])
-    rows.append([Btn("🧾 My donation claim", "dn:myclaim")])
+    rows.append([Btn("🧾 My donations", "dn:myclaim")])
     if contact_url:
         rows.append([Btn("💬 Contact me to donate another way", url=contact_url)])
     rows.append([Btn("‹ Home", "nav:home")])
@@ -655,17 +658,14 @@ def donate_method_screen(m: dict, method_index: int | None = None, uid: int | No
     warn = ""
     if m_type == "crypto" and "BEP20" in details.upper():
         warn = "\n\n⚠️ <b>IMPORTANT:</b> Send via Binance Smart Chain (BEP20) only! Sending via any other network may result in permanent loss."
-    user_id = f"\n\n<b>Your Telegram ID (tap to copy):</b> <code>{uid}</code>" if uid is not None else ""
     text = (
         f"<b>{escape(title)}</b>\n\n"
-        f"{_copyable_details(details)}{warn}{user_id}\n\n"
-        "After paying, tap the button below and send your receipt, transaction screenshot or reference. "
-        "Your Telegram ID is shown above for your reference, but you do not need to send it separately; the bot attaches it to your claim automatically. "
-        "You can contact the admin about the claim using the message button after you submit it."
+        f"{_copyable_details(details)}{warn}\n\n"
+        "After donating, submit your receipt, screenshot or payment reference."
     )
     claim_action = f"dn:claimidx:{method_index}" if method_index is not None else f"dn:claim:{m.get('title', 'donation')[:20]}"
     rows: Rows = [
-        [Btn("✅ I've Donated (Submit Receipt)", claim_action)],
+        [Btn("✅ Submit receipt", claim_action)],
         [Btn("‹ All Methods", "dn:start")]
     ]
     return text, rows
@@ -681,12 +681,9 @@ def claim_admin_rows(cid: str) -> Rows:
 
 
 def stars_screen(uid: int | None = None) -> tuple[str, Rows]:
-    user_id = f"\n\n<b>Your Telegram ID (tap to copy):</b> <code>{uid}</code>" if uid is not None else ""
     text = (
         "⭐ <b>Support Éric Rohmer with Telegram Stars</b>\n\n"
-        "Contributions help pay for hosting, database capacity and adding more films. Thank you for helping keep the library available.\n\n"
-        "Choose one of the suggested amounts or enter your own amount. Your Telegram ID is shown below in case you need it when contacting the admin."
-        f"{user_id}"
+        "Your support keeps the film library free."
     )
     rows: Rows = [
         [Btn("⭐ 50 Stars", "dn:st:50"), Btn("⭐ 100 Stars", "dn:st:100")],
@@ -805,7 +802,7 @@ def survey_az_buckets_screen() -> tuple[str, Rows]:
 def survey_completed_screen() -> tuple[str, Rows]:
     text = (
         "✅ <b>Survey Already Completed</b>\n\n"
-        "You have already shared your feedback! We record one submission per user to keep community statistics accurate.\n\n"
+        "You have already shared your feedback.\n\n"
         "Thank you for helping us improve Éric Rohmer."
     )
     rows: Rows = [[Btn("‹ Home", "nav:home")]]

@@ -983,9 +983,9 @@ class MediaInspector:
     async def inspect(self, client, uid: int, chat_id: int, message_id: int,
                       fallback_name: str = "", fallback_size: int = 0) -> tuple[bool, str, MediaReport | None]:
         if uid in self._users:
-            return False, "Your previous Media Information check is still running. Please wait a moment.", None
+            return False, "Still checking your previous file.", None
         if self._busy:
-            return False, "Another Media Information check is currently running. Please try again after it finishes.", None
+            return False, "File details are busy. Try again in a moment.", None
         self._busy = True
         self._users.add(uid)
         budget = _RetrievalBudget(self.max_bytes)
@@ -1000,37 +1000,32 @@ class MediaInspector:
             )
             if report is None:
                 outcome = "metadata unavailable"
-                return False, (
-                    "Metadata could not be retrieved within the partial-download limit "
-                    f"({human_size(self.max_bytes)}). Full-file downloads are disabled to keep the bot fast."
-                ), None
+                return False, "File details are unavailable for this version.", None
             outcome = "success"
             if report.duration is None:
                 outcome = "partial metadata"
-                return True, format_media_report(report) + "\n\nDuration could not be verified.", report
+                return True, format_media_report(report), report
             return True, format_media_report(report), report
         except asyncio.TimeoutError:
             outcome = "timeout"
             if budget.partial is not None:
                 budget.partial.bytes_fetched = budget.received
                 outcome = "partial timeout"
-                return True, format_media_report(budget.partial) + "\n\nMetadata inspection incomplete (timeout).", budget.partial
-            if budget.phase in ("head", "tail", "targeted"):
-                return False, "Media Information timed out while retrieving data from Telegram. Please try again later.", None
-            return False, "Media Information timed out before metadata could be retrieved. Please try again later.", None
+                return True, format_media_report(budget.partial) + "\n\nSome details could not be checked.", budget.partial
+            return False, "Could not read file details. Try again later.", None
         except _MediaTransportError:
             outcome = "transport failure"
             if budget.partial is not None:
                 budget.partial.bytes_fetched = budget.received
                 outcome = "partial transport failure"
-                return True, format_media_report(budget.partial) + "\n\nMetadata inspection incomplete (connection failure).", budget.partial
-            return False, "Telegram's media connection did not return the required metadata after retrying. Please try again later.", None
+                return True, format_media_report(budget.partial) + "\n\nSome details could not be checked.", budget.partial
+            return False, "Could not read file details. Try again later.", None
         except asyncio.CancelledError:
             outcome = "cancelled"
             raise
         except Exception as e:
             log.warning("media info inspection failed ch=%s mid=%s: %s", chat_id, message_id, type(e).__name__)
-            return False, "Could not inspect this file's metadata right now.", None
+            return False, "Could not read file details. Try again later.", None
         finally:
             log.info("media info end ch=%s mid=%s outcome=%s phase=%s received=%d requested=%d elapsed=%.2fs",
                      chat_id, message_id, outcome, budget.phase, budget.received, budget.requested,

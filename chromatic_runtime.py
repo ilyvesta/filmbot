@@ -160,7 +160,7 @@ class Game:
             played,wins=await self.stats(uid,day)
             correct=sum(a["points"]>0 for a in attempts)
             return await client.send_message(uid,f"<b>You're done for today!</b>\n{correct}/3 correct · {correct*100} points\nPlay streak: {played} days\nWin streak: {wins} rounds\n\nCome back tomorrow.",parse_mode=ParseMode.HTML,
-                reply_markup=K([[B("Leaderboard",callback_data="chr:top"),B("Stop reminders" if p.get("subscribed") else "Daily reminder",callback_data="chr:off" if p.get("subscribed") else "chr:on")]]))
+                reply_markup=K([[B("Stats",callback_data="chr:stats"),B("Rank",callback_data="chr:top")],[B("Stop reminders" if p.get("subscribed") else "Daily reminder",callback_data="chr:off" if p.get("subscribed") else "chr:on")],[B("Credits",callback_data="nav:credits")]]))
         item=await self.challenge(day,number)
         f=io.BytesIO(render_png(item["colors"]))
         f.name="filtr.png"
@@ -172,6 +172,13 @@ class Game:
         title=escape(answer["title"])
         line="Correct! +100 points" if entry["points"] else ("Passed" if entry.get("passed") else "Not quite")
         return f'<b>{line}</b>\n{title} ({answer["year"]})\n\n<a href="{SOURCE_URL}">Cinechroma</a>'
+
+    async def stats_text(self,uid):
+        day=current_day()
+        attempts=await self.today(uid,day)
+        played,wins=await self.stats(uid,day)
+        correct=sum(a["points"]>0 for a in attempts)
+        return f"<b>Your stats</b>\nToday: {len(attempts)}/{ROUNDS} played · {correct} correct\nPlay streak: {played} days\nWin streak: {wins} rounds"
 
     async def leaderboard(self,uid):
         day=current_day()
@@ -246,6 +253,11 @@ def register(client,ctx):
                 if args and args[0] in ("on","off","private","public"):
                     key="filtr_enabled" if args[0] in ("on","off") else "filtr_public"
                     await ctx.set_setting(key,args[0] in ("on","public"))
+                    try:
+                        from bot_menu import refresh_commands
+                        await refresh_commands(client,ctx)
+                    except Exception:
+                        log.warning("Could not refresh command menu")
                 elif len(args)==2 and args[0]=="time" and args[1].isdigit() and 0<=int(args[1])<=23:
                     await ctx.set_setting("filtr_hour",int(args[1]))
                 cfg=await game_config(ctx)
@@ -258,7 +270,9 @@ def register(client,ctx):
             elif cmd in ("play_off","chromatic_off"):
                 await game.set_subscription(uid,False)
                 await message.reply_text("Daily reminders stopped. You can still /play anytime.")
-            elif cmd in ("play_top","chromatic_top"):
+            elif cmd=="play_stats":
+                await message.reply_text(await game.stats_text(uid),parse_mode=ParseMode.HTML)
+            elif cmd in ("rank","play_top","chromatic_top"):
                 await message.reply_text(await game.leaderboard(uid),parse_mode=ParseMode.HTML)
             else:await game.show(client,uid)
         except Exception:
@@ -276,6 +290,9 @@ def register(client,ctx):
             if data=="chr:play":
                 await query.answer()
                 await game.show(client,uid)
+            elif data=="chr:stats":
+                await query.answer()
+                await client.send_message(uid,await game.stats_text(uid),parse_mode=ParseMode.HTML)
             elif data=="chr:top":
                 await query.answer()
                 await client.send_message(uid,await game.leaderboard(uid),parse_mode=ParseMode.HTML)
@@ -305,6 +322,6 @@ def register(client,ctx):
             try:await query.answer("Game temporarily unavailable. Use /play.",show_alert=True)
             except Exception:pass
 
-    client.add_handler(MessageHandler(command,filters.private & filters.command(["play","play_on","play_off","play_top","playadmin","chromatic","chromatic_on","chromatic_off","chromatic_top"])))
+    client.add_handler(MessageHandler(command,filters.private & filters.command(["play","play_stats","rank","play_on","play_off","play_top","playadmin","chromatic","chromatic_on","chromatic_off","chromatic_top"])))
     client.add_handler(CallbackQueryHandler(callback,filters.regex(r"^chr:")))
     return game
