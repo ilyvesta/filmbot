@@ -241,7 +241,10 @@ def _film_request_key(title):
 
 async def _check_request(ctx, text):
     from request_availability import assess
+    from request_resolution import invalid_request
     decision = await assess(ctx, text)
+    if invalid_request(text):
+        decision.state = "invalid"
     if decision.state == "series" and not (await ctx.settings()).get("series_bot"):
         decision.state = "allow"
     return decision
@@ -253,6 +256,8 @@ def _request_film_links(ctx, films):
 
 
 async def _request_redirect(ctx, text, decision):
+    if decision.state == "invalid":
+        return "Enter a film title.", []
     if decision.state == "unready":
         return "FilmBot is starting up. Try again shortly.", []
     if decision.state == "series":
@@ -3709,7 +3714,7 @@ async def on_admin_cmd(ctx: Ctx, client, m) -> None:
                 if decision.state == "available" and len(examples) < 12:
                     examples.append(f"• {escape(req['text'])} → {escape(decision.films[0].label)}")
             names = {"available":"Matching file evidence", "choose":"Ambiguous title",
-                     "series":"Likely series", "allow":"Still open / version or identity review", "unready":"Catalogue loading"}
+                     "series":"Likely series", "allow":"Still open / version or identity review", "unready":"Catalogue loading", "invalid":"Invalid request"}
             lines = ["<b>Request audit — read only</b>", f"Checked {len(reqs)} open requests."]
             lines += [f"{names[k]}: {v}" for k,v in sorted(counts.items())]
             if examples:
@@ -3904,63 +3909,64 @@ async def _alias(ctx: Ctx, text: str, say) -> None:
 
 
 # ---------------------------------------------------------------- background job
-async def reconcile_requests_once(ctx, client, *, notice_cap=60):
-    """Only close supported film matches after all live subscribers are notified."""
+async def reconcile_requests_once(ctx, client, *, notice_cap=60, scan_cap=500):
+    """Archive verified resolutions first, then deliver notices independently."""
+    from request_resolution import deliver_resolution_notices, notice_buttons, invalid_request
+    from request_availability import SERIES_HINTS
+    from parse import looks_like_series
     if not ctx.ready:
         return 0
-    closed = attempts = 0
-    now = time.monotonic()
-    backoff = {k:v for k,v in getattr(ctx, "_request_notice_backoff", {}).items() if v > now}
-    ctx._request_notice_backoff = backoff
-    for req in await ctx.store.open_requests(500):
+    after=getattr(ctx,"_request_scan_after",None)
+    batch=await ctx.store.scan_open_requests(after,scan_cap)
+    if not batch and after is not None:
+        batch=await ctx.store.scan_open_requests(None,scan_cap)
+    closed=0
+    for req in batch:
         try:
-            decision = await _check_request(ctx, req["text"])
-            if decision.state != "available" or len(decision.films) != 1:
-                continue
-            f = decision.films[0]
-            label = escape(f.label)
-            reason = escape(decision.spec.reason)
-            body = f"<b>{label}</b> — your requested title is indexed."
-            if decision.spec.specific:
-                body = f"<b>{label}</b> — your requested version ({reason}) is indexed."
-            body += "\nOpen the film to check the files."
-            rows = _request_film_links(ctx, [f])
-            for uid in set(req["users"]) - set(req.get("notified", [])):
-                retry_key = (req["key"], req.get("ts"), uid)
-                if backoff.get(retry_key, 0) > now:
+            text=req["text"]
+            if invalid_request(text):
+                reason,body,rows="invalid","",[]
+            else:
+                decision=await _check_request(ctx,text)
+                if decision.state=="available" and len(decision.films)==1:
+                    f=decision.films[0]
+                    reason="fulfilled"
+                    body=f"<b>{escape(f.label)}</b> is now available."
+                    if decision.spec.specific:
+                        body=f"<b>{escape(f.label)}</b> — your requested version ({escape(decision.spec.reason)}) is now available."
+                    rows=_request_film_links(ctx,[f])
+                elif decision.state=="series" and (
+                    looks_like_series(text) or
+                    decision.spec.title in SERIES_HINTS-{"from","merlin","cia","lanterns"} or
+                    (decision.spec.title,decision.spec.year)==("cia",2026)):
+                    # A known series or explicit episode request belongs in SeriesBot.
+                    # Ambiguous one-word titles without dates remain for manual review.
+                    reason="wrong_bot"
+                    body,rows=await _request_redirect(ctx,text,decision)
+                else:
                     continue
-                if attempts >= notice_cap:
-                    return closed
-                attempts += 1
-                # Recheck subscriptions before sending an old snapshot.
-                live = await ctx.store.get_request(req["key"])
-                if not live or not live.get("open") or live["text"] != req["text"] or live.get("ts") != req.get("ts") or uid not in live["users"] or uid in live.get("notified", []):
-                    continue
-                try:
-                    await client.send_message(uid, body, parse_mode=HTML, reply_markup=kb(rows))
-                except FloodWait:
-                    return closed  # no busy retry or false acknowledgement
-                except Exception:
-                    if len(backoff) < 2000:
-                        backoff[retry_key] = now + 6*3600
-                    continue  # leave pending, rather than losing this user's request
-                await ctx.store.record_request_notice(req, uid)
-                await asyncio.sleep(.05)
-            if await ctx.store.close_notified_request(req):
-                closed += 1
-                ctx.stats.add("request_fulfilled")
+            if await ctx.store.resolve_open_request(req,reason,body,notice_buttons(rows)):
+                closed+=1
+                if reason=="fulfilled":ctx.stats.add("request_fulfilled")
         except Exception:
             log.exception("request reconciliation failed")
+        finally:
+            ctx._request_scan_after=req["key"]
+    if len(batch)<scan_cap:ctx._request_scan_after=None
+    await deliver_resolution_notices(ctx,client,notice_cap)
     return closed
 
 
 async def requests_job(ctx: Ctx, client, every: int = 600) -> None:
+    # Startup backlog sweep as soon as the catalogue is ready, not ten minutes later.
+    while not ctx.ready:
+        await asyncio.sleep(5)
     while True:
-        await asyncio.sleep(every)
         try:
             await reconcile_requests_once(ctx, client)
         except Exception:
             log.exception("requests job failed")
+        await asyncio.sleep(every)
 
 
 # ---------------------------------------------------------------- counters and daily summary
