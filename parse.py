@@ -294,15 +294,44 @@ _REVIEWED_MOVIES_TAG = re.compile(
     r"(?=[\s._:|+-])[\s._:|+-]+"
 )
 _REVIEWED_MOVIES_KATTA = re.compile(r"(?i)^\s*movies_katta_official[.]+[ \t]*")
+# 28 December: independently corroborated source labels. Match the
+# observed delimiters only, not bare abbreviations or general title words.
+_DEC28_PROMO = re.compile(
+    r"(?i)^\s*(?:F&T_+[ \t]*|CT™️?_+[ \t]*|Cinema_Company[\s_]+|"
+    r"DVDWO(?:RLD)?[ \t]+(?:[-–—][ \t]+)?|RWD\.+[ \t]*|HCF_+[ \t]*|"
+    r"@(?:CW|AM)_+[ \t]*|@CB_NETFLIX\.+[ \t]*|@mal_mm\.+[ \t]*|"
+    r"@MS_4U[ \t]+|M\.HJ\.+[ \t]*)"
+)
+# Second targeted sweep: each tag below has matching dated videos in at
+# least two distinct destination identities. Bare words require the observed
+# delimiter; general "Cinema", "Movies", "Rated X" and "AM" stay untouched.
+_DEC28_EXTRA = re.compile(
+    r"(?i)^[ \t_]*(?:Cinema[ _]world_+[ \t]*|Cinemaa_Company[\s_]+|"
+    r"WorldCinemaToday(?:_+|[ \t]+)|(?-i:ALL Movies)[ \t]+|(?-i:ALL_Movies)_+[ \t]*|"
+    r"(?-i:AMH|MAPTAP)[ \t]+|Ccineclub[-_]+[ \t]*|DVDWOPW(?:[._]+|[ \t]+(?:-[ \t]+)?)|"
+    r"MASHOBUC_+[ \t]*|MoviesHub_+[ \t]*|@MOLLYWO_+[ \t]*|"
+    r"@erotic_mm\.+[ \t]*|@?PM_All[ \t]+|@Rated_X[ \t]+|@?uteam_+[ \t]*|"
+    r"@colorkannadi_moviezz[ \t]+|@Mammookka_Media[ \t]+-[ \t]+|"
+    r"@Mc_Moviez[ .]+|@mollywood_1[ \t]+|@Movie_Blasters1[ \t]+|Cinema_villa[ \t]+)"
+)
+# AM is also a legitimate title word (e.g. Am I OK?). Only the three
+# explicitly reviewed bare AM_ title/year pairs qualify; tagged @AM_ is distinct.
+_DEC28_BARE_AM = re.compile(
+    r"(?i)^\s*AM_+[ \t]*(?=(?:3[ ._]+Moonu[ ._\[(]+2012|"
+    r"Chak[ ._]+de[ ._]+india[ ._\[(]+2007|Eternals[ ._\[(]+2021)(?!\d))"
+)
 _PREFIX_KMOVIE = re.compile(r"(?i)(?<![A-Za-z0-9])Kmovie(?![A-Za-z0-9])")
 _PREFIX_NO_TITLE = re.compile(r"(?i)^(?:(?:19|20)\d{2}|\d{3,4}p|x26[45]|hevc)(?![A-Za-z0-9])")
 
 def reviewed_jump_prefix(name):
-    for pattern in (_REVIEWED_DOMAIN,_REVIEWED_JOINED_LABEL,_REVIEWED_SHORT_LABEL,_REVIEWED_AT_UNDERSCORE,_REVIEWED_KDG,_TARGETED_TAGGED_PROMO,_REVIEWED_MOVIES_TAG,_REVIEWED_MOVIES_KATTA):
+    for pattern in (_REVIEWED_DOMAIN,_REVIEWED_JOINED_LABEL,_REVIEWED_SHORT_LABEL,_REVIEWED_AT_UNDERSCORE,_REVIEWED_KDG,_TARGETED_TAGGED_PROMO,_REVIEWED_MOVIES_TAG,_REVIEWED_MOVIES_KATTA,_DEC28_PROMO,_DEC28_EXTRA,_DEC28_BARE_AM):
         m=pattern.match(name or "")
         if not m:continue
         rest=name[m.end():]
-        if not (_DATED_PREFIX_YEAR.search(rest) or _GLUED_TECH_YEAR.search(rest) or _GLUED_RELEASE_YEAR.search(rest)) or _PREFIX_NO_TITLE.match(rest):continue
+        # One reviewed numeric-title exception, not a generic second-year guess.
+        numeric_title=(pattern is _DEC28_PROMO and re.match(r"(?i)^\s*DVDWORLD[ \t]+$",m.group())
+                       and re.match(r"^1983[\s._]+2014(?!\d)",rest))
+        if not (_DATED_PREFIX_YEAR.search(rest) or _GLUED_TECH_YEAR.search(rest) or _GLUED_RELEASE_YEAR.search(rest)) or (_PREFIX_NO_TITLE.match(rest) and not numeric_title):continue
         tech=_PREFIX_TECH.search(rest)
         ext=rest.rsplit(".",1)[-1].casefold() if "." in rest else ""
         if pattern is _REVIEWED_SHORT_LABEL and not tech:continue
@@ -314,14 +343,22 @@ def reviewed_jump_prefix(name):
 # are otherwise ambiguous in movie filenames. Only normalize those markers
 # after this explicit header, not generic E4 tokens or trailing title numbers.
 _REVIEWED_SERIES_HEADER = re.compile(r"(?i)^\s*@(?:filmserial_korean\s*[-:|]\s*|F_KHJ[. _-]+)")
+_M_HJ_SERIES_HEADER = re.compile(r"(?i)^\s*M\.HJ\.+")
 _KNOWN_EP = re.compile(r"(?i)(?<![A-Za-z0-9])E\d{1,4}(?![A-Za-z0-9])")
 _SINGLE_KNOWN_EP = re.compile(r"(?i)(?<![A-Za-z0-9])E([1-9])(?![A-Za-z0-9])")
 
 def reviewed_series_filename(raw):
     m=_REVIEWED_SERIES_HEADER.match(raw or "")
+    mhj = _M_HJ_SERIES_HEADER.match(raw or "") if not m else None
+    m=m or mhj
     if not m:return None
     rest=raw[m.end():]
     if not _KNOWN_EP.search(rest):return None
+    if mhj:
+        # Some observed files use E13-14 or E10-480p; retain the exact
+        # numbers while separating explicit episode and quality markers.
+        rest=re.sub(r"(?i)\b(E\d{1,4})-(\d{1,4})(?![\w])",r"\1-E\2",rest)
+        rest=re.sub(r"(?i)\b(E\d{1,4})-(?=\d{3,4}p\b)",r"\1 ",rest)
     return _SINGLE_KNOWN_EP.sub(r"E0\1",rest)
 
 def reviewed_followup_prefix(name):
