@@ -249,6 +249,20 @@ class FilmIndex:
             self._wtri[g].append(w)
 
     # ---- searching ------------------------------------------------------
+    def exact_titles(self, title: str, year: int | None = None) -> list[Film]:
+        """Exact normalized names/aliases only, without truncation or typo/year relaxation."""
+        key = core_key(normalize(title))
+        if not key:
+            return []
+        with self._lock:
+            rows = self._db.execute(
+                f"SELECT DISTINCT {_FILM_COLS} FROM name n JOIN film f ON f.id=n.film "
+                "WHERE (n.key=? OR n.sq=?) AND (? IS NULL OR f.year=?) "
+                "ORDER BY f.year DESC, f.title, f.fid",
+                (key, key.replace(" ", ""), year, year),
+            ).fetchall()
+        return [Film(*row) for row in rows]
+
     def search(self, query: str, limit: int = 10) -> SearchResult:
         toks = normalize(query).split()
         if not toks:
@@ -378,3 +392,4 @@ class FilmIndex:
         if len(" ".join(qtoks)) < 5:
             confident = False
         return fixed, confident
+

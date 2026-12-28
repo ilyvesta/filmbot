@@ -11,6 +11,7 @@ from html.parser import HTMLParser
 from parse import button_label, detail_lines, human_size
 from payload import encode_search
 from movie_cards import metadata_lines
+from multipart_release import split_part, instructions
 
 PAGE_FILMS = 6
 PAGE_VARIANTS = 8
@@ -172,11 +173,16 @@ def results_screen(hits: list[tuple[str, str, int]], page: int, query: str, corr
     return text, rows
 
 
+def part_button_prefix(rec):
+    part = split_part(getattr(rec, "name", ""))
+    return f"Part {part.number:03d} · {part.label} · " if part else ""
+
+
 def film_screen(title: str, year: int | None, variants: list, page: int, can_back: bool,
                 is_admin: bool = False, fid: str = "", note: str = "", mode: str = "",
                 picked: bool = False, watch: bool | None = None, shuffle: str | None = None,
                 series_group: str | None = None, is_supporter: bool = False, user_name: str = "",
-                metadata: dict | None = None, share_url: str | None = None) -> tuple[str, Rows]:
+                metadata: dict | None = None) -> tuple[str, Rows]:
     """variants: FileRec-like objects, best first. One full-width button per version.
     mode 'remove' = admin picking a file to delete."""
     pages = pages_of(len(variants), PAGE_VARIANTS)
@@ -197,14 +203,16 @@ def film_screen(title: str, year: int | None, variants: list, page: int, can_bac
     else:
         if any(variants[i].codec == "x265" for i in shown):
             lines.append("<i>x265 files may need VLC or MX Player on some phones and players.</i>")
+        if any(split_part(getattr(variants[i], "name", "")) for i in shown):
+            lines.append("Split files: download every part with the same release code.")
         lines.append("Tap a version to receive it.")
     text = "\n".join(lines)
     pick = "rd" if mode == "remove" else "s"
     rows: Rows = []
     if series_group:
         rows.append([Btn("Click here for our series group", url=series_group)])
-    rows += [[Btn(button_label(variants[i].res, variants[i].src, variants[i].codec, variants[i].size,
-                               variants[i].langs, variants[i].tags, variants[i].ext, variants[i].grp) or "File",
+    rows += [[Btn((part_button_prefix(variants[i]) + button_label(variants[i].res, variants[i].src, variants[i].codec, variants[i].size,
+                               variants[i].langs, variants[i].tags, variants[i].ext, variants[i].grp)) or "File",
                    f"{pick}:{i}")] for i in shown]
     if pager(page, pages, "v"):
         rows.append(pager(page, pages, "v"))
@@ -213,9 +221,7 @@ def film_screen(title: str, year: int | None, variants: list, page: int, can_bac
         nav.append(Btn("Cancel", f"v:{page}"))
     else:
         if watch is not None and fid:
-            row=[Btn("Remove from watchlist" if watch else "Add to watchlist", f"wl:{fid}")]
-            if share_url: row.append(Btn("↗ Share",url=share_url))
-            rows.append(row)
+            rows.append([Btn("Remove from watchlist" if watch else "Add to watchlist", f"wl:{fid}")])
         if can_back:
             nav.append(Btn("‹ Back", "b"))
         if shuffle:
@@ -264,10 +270,17 @@ def join_screen(missing: list[dict], still: bool = False) -> tuple[str, Rows]:
     return text, rows
 
 
-def caption(title: str, year: int | None, rec, minutes: int, footer: str | None = None, source_caption=None) -> str:
+def caption(title: str, year: int | None, rec, minutes: int, footer: str | None = None, source_caption=None, multipart_note="") -> str:
     from release_filename import preferred_filename
     raw_name = preferred_filename(getattr(rec, "name", ""), source_caption if source_caption is not None else getattr(rec,"caption","")) or title
+    part = split_part(getattr(rec, "name", ""))
+    if part:
+        raw_name = rec.name
     cap = f"<code>{escape(raw_name)}</code>"
+    if part:
+        cap += f"\n\n<b>Split file · Part {part.number:03d} · {part.label}</b>\n{escape(instructions(part))}"
+        if multipart_note:
+            cap += "\n" + escape(multipart_note)
     if minutes:
         cap += f"\n\n<i>Deletes in {minutes} min. Forward it to Saved Messages and download it there.</i>"
     if footer:

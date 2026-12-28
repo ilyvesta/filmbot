@@ -12,7 +12,6 @@ import time
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from html import escape
-from urllib.parse import urlencode
 
 from pyrogram import filters
 from pyrogram.enums import ChatMemberStatus, ChatType, ParseMode
@@ -240,6 +239,47 @@ def _film_request_key(title):
     return key if len(key.encode('utf-8')) <= 50 else 'rq-' + hashlib.sha1(key.encode('utf-8')).hexdigest()
 
 
+async def _check_request(ctx, text):
+    from request_availability import assess
+    decision = await assess(ctx, text)
+    if decision.state == "series" and not (await ctx.settings()).get("series_bot"):
+        decision.state = "allow"
+    return decision
+
+
+def _request_film_links(ctx, films):
+    return [[Btn(f.label[:64], url=f"https://t.me/{ctx.bot_username}?start=film_{f.id}")]
+            for f in films[:10]] if ctx.bot_username else []
+
+
+async def _request_redirect(ctx, text, decision):
+    if decision.state == "unready":
+        return "The catalogue is loading. Please try again shortly.", []
+    if decision.state == "series":
+        return ui.series_redirect_screen(text, (await ctx.settings())["series_bot"])
+    labels = ", ".join(f.label for f in decision.films[:5])
+    if decision.state == "choose":
+        message = f"<b>Which film?</b>\n{escape(labels)}\nSearch with the release year if you mean a different film."
+    else:
+        message = f"<b>Already indexed</b>\n{escape(labels)}"
+    return message + "\nOpen the film. For another quality or edition, include it in your search.", _request_film_links(ctx, decision.films)
+
+
+async def _save_film_request(ctx, client, uid, text):
+    """Call only after the shared availability check has allowed submission."""
+    qkey = _film_request_key(text)
+    count, new, added = await ctx.store.add_request(qkey, text, uid)
+    if added:
+        ctx.stats.add("r")
+    is_sup = await ctx.is_supporter(uid)
+    if new or (added and (count in REQUEST_PINGS or is_sup)):
+        sup_tag = "⭐ [SUPPORTER] " if is_sup else ""
+        rq_rows = [[Btn("✅ Done", f"ar:done:{qkey}"), Btn("💬 Reply", f"ar:rep:{qkey}"), Btn("🗑️ Delete", f"ar:rm:{qkey}")]]
+        await notify_inbox(ctx, client, f"{sup_tag}Movie request: <code>{escape(text)}</code> ({count} "
+                           f"{'person' if count == 1 else 'people'})\nKey: <code>{escape(qkey)}</code>", rq_rows)
+    return added
+
+
 async def _custom_request_prompt(ctx, client, uid):
     if not await ctx.is_supporter(uid):
         await _send(client, uid, "Custom multi-title requests are an active supporter benefit. You can still request missing titles from normal searches.", [[Btn("Support / Donate", "nav:donate")]])
@@ -294,6 +334,7 @@ async def _supporter_reply(ctx, client, m):
             await m.reply_text('Reply to the custom request prompt with 1–20 valid titles, one per line, up to 80 characters each. Nothing was submitted.')
             return True
         seen = set(); submitted = duplicates = notification_failed = failed = 0
+        redirects = []
         for title in titles:
             if getattr(ctx, 'series_catalog', None) is not None:
                 from series_handlers import _request_key
@@ -305,6 +346,11 @@ async def _supporter_reply(ctx, client, m):
                 continue
             seen.add(key)
             try:
+                if getattr(ctx, 'series_catalog', None) is None:
+                    decision = await _check_request(ctx, title)
+                    if decision.state != "allow":
+                        redirects.append((title, decision))
+                        continue
                 count, new, added = await ctx.store.add_request(key, title, uid)
             except Exception:
                 log.exception("custom request save failed")
@@ -324,6 +370,9 @@ async def _supporter_reply(ctx, client, m):
         if notification_failed:
             note += f" {notification_failed} saved request(s) could not be sent to the admin inbox; they remain in the request list."
         await m.reply_text(note + " You can reply to the custom request prompt with another batch.")
+        for title, decision in redirects:
+            body, rows = await _request_redirect(ctx, title, decision)
+            await m.reply_text(body, parse_mode=HTML, reply_markup=kb(rows))
         return True
     kind, cid = match.groups()
     claim = await ctx.store.get_claim(cid)
@@ -627,7 +676,30 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
     ad = s.get("autodelete_min", 0)
     minutes = max(ad, 45) if (ad and is_sup) else ad
     footer = "" if clean_files else s.get("footer", "")
-    cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer)
+    from multipart_release import split_part, matching_parts
+    rows = file_action_rows(rec.uid)
+    multipart_note = ""
+    part = split_part(rec.name)
+    if part:
+        try:
+            companions, ambiguous = matching_parts(rec, await load_variants(ctx, rec.film))
+            if ambiguous:
+                multipart_note = "Matching parts are ambiguous; do not mix different uploads."
+            elif companions:
+                numbers = sorted([part.number] + [n for n, _ in companions])
+                multipart_note = "Indexed parts: " + ", ".join(f"{n:03d}" for n in numbers[:12]) + (", …" if len(numbers)>12 else "") + ". More parts may be required."
+                if numbers[0] != 1 or any(b != a+1 for a,b in zip(numbers,numbers[1:])):
+                    multipart_note += " Some parts are missing."
+                bot = getattr(ctx, "bot_username", "")
+                if bot:
+                    import re
+                    rows = [[Btn(f"Get matching part {n:03d}", url=f"https://t.me/{bot}?start=f_{r.uid}")] for n,r in companions[:12] if re.fullmatch(r"[A-Za-z0-9_-]{1,62}",r.uid)] + rows
+            else:
+                multipart_note = "No other matching part is currently listed. This is not a complete download."
+        except Exception:
+            log.exception("Could not load split file companions")
+            multipart_note = "Check the film's file list for all matching parts."
+    cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer, multipart_note=multipart_note)
     if len(cap) > 1024:
         cap = cap[:1020] + "…"
 
@@ -642,7 +714,7 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
                 if src and getattr(src,"empty",False):await observe_source(ctx,rec,"missing")
                 if rec.tg_file_id:
                     sent=await client.send_cached_media(chat_id,rec.tg_file_id,caption=cap,parse_mode=HTML,
-                        protect_content=bool(s.get("protect",False)),reply_markup=kb(file_action_rows(rec.uid)))
+                        protect_content=bool(s.get("protect",False)),reply_markup=kb(rows))
                     if sent:break
                 await client.send_message(chat_id, "This file is currently unavailable from its storage channel. Its record has been retained for recovery. Try another version.")
                 return False
@@ -656,7 +728,7 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
             await remember(ctx.store,rec,src)
             await observe_source(ctx,rec,"verified")
             if getattr(src,"caption",None):
-                cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer, source_caption=src.caption)
+                cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer, source_caption=src.caption, multipart_note=multipart_note)
                 if len(cap)>1024: cap=cap[:1020]+"…"
             if not rec.size or rec.size <= 0:
                 s_media = getattr(src, "document", None) or getattr(src, "video", None) or getattr(src, "audio", None)
@@ -667,7 +739,7 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
                     ctx.variant_cache.invalidate(rec.film)
             try:
                 sent = await src.copy(chat_id, caption=cap, parse_mode=HTML, protect_content=bool(s.get("protect", False)),
-                                      reply_markup=kb(file_action_rows(rec.uid)))
+                                      reply_markup=kb(rows))
             except (RPCError, ValueError) as me:
                 if _markup_error(me) or isinstance(me, ValueError):
                     plain_cap = _plain(cap)
@@ -675,7 +747,7 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
                         plain_cap = plain_cap[:1020] + "…"
                     sent = await src.copy(chat_id, caption=plain_cap, parse_mode=ParseMode.DISABLED,
                                           protect_content=bool(s.get("protect", False)),
-                                          reply_markup=kb(file_action_rows(rec.uid)))
+                                          reply_markup=kb(rows))
                 else:
                     raise
             if sent:
@@ -776,7 +848,7 @@ def _apply_requested_quality(ctx,s):
     from group_search import normalize_quality
     q=getattr(s,"requested_quality",None)
     if not q:return
-    matches=[v for v in s.variants if normalize_quality(v.res)==q]
+    matches=[v for v in s.variants if normalize_quality(v.res)==q and (v.ext or "").lower() not in SUB_EXTS]
     if matches:
         s.variants=matches
         s.quality_missing=False
@@ -805,12 +877,11 @@ async def _film_view(ctx: Ctx, s: Session):
     if s.group:
         if st.get("group_metadata_enabled",True): metadata=ctx.cards.get(fid,title,year)
     elif st.get("metadata_enabled",True) and not await ctx.compact_cards(s.owner): metadata=ctx.cards.get(fid,title,year)
-    share_url=("https://t.me/share/url?"+urlencode({"url":f"https://t.me/{ctx.bot_username}?start=film_{fid}"})) if ctx.bot_username and not s.group else None
     text,rows=ui.film_screen(title, year, s.variants, s.vpage,
                           can_back=len(s.hits) > 1 or bool(s.header) or s.kind in ("surprise", "mylist"),
                           is_admin=ctx.is_admin(s.owner) and not s.group, fid=fid, note=note, mode=s.mode,
                           picked=fid in st["picks"], watch=watch, shuffle=s.shuffle,
-                          series_group=series_grp, metadata=metadata,share_url=share_url)
+                          series_group=series_grp, metadata=metadata)
     if q:
         rows.insert(max(0,len(rows)-1),[Btn("Request "+q,"qa:req")] if getattr(s,"quality_missing",False) else [Btn("Show all qualities","qa:all")])
     return text,rows
@@ -1929,11 +2000,7 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
         q=getattr(sess,"requested_quality",None)
         if not q:await cb.answer("Search again.",show_alert=True);return
         fid,title,year=sess.film
-        from group_search import normalize_quality
-        if any(normalize_quality(v.res)==q for v in await load_variants(ctx,fid)):
-            await cb.answer("That quality is now available. Search again.",show_alert=True);return
-        query=title+(f" ({year})" if year else "")+" "+q
-        if len(query)>80:await cb.answer("Title too long for a version request. Contact an admin.",show_alert=True);return
+        query=sess.query if sess.year_relaxed else title+(f" ({year})" if year else "")+" — "+q
         req_sess=Session(uid,query,"none",[],qkey=_film_request_key(query),group=sess.group)
         await _request(ctx,client,cb,req_sess,sess.group);return
     elif head == "qa" and arg=="all" and sess.film:
@@ -2028,20 +2095,33 @@ async def _film_admin(ctx: Ctx, cb, sess: Session, head: str, arg: str, show) ->
 
 
 async def _request(ctx: Ctx, client, cb, sess: Session, group: bool) -> None:
-    qkey = _film_request_key(sess.query) or sess.qkey
-    count, new, added = await ctx.store.add_request(qkey, sess.query[:80], cb.from_user.id)
-    if added:
-        ctx.stats.add("r")
-    is_sup = await ctx.is_supporter(cb.from_user.id)
-    sup_tag = "⭐ [SUPPORTER] " if is_sup else ""
-    extra = " Open me in private and press Start, or I can't message you." if group else ""
-    await cb.answer("Requested. I'll message you when it's added." + extra, show_alert=True)
-    if new or (added and (count in REQUEST_PINGS or is_sup)):
-        rq_rows = [
-            [Btn("✅ Done", f"ar:done:{qkey}"), Btn("💬 Reply", f"ar:rep:{qkey}"), Btn("🗑️ Delete", f"ar:rm:{qkey}")]
-        ]
-        await notify_inbox(ctx, client, f"{sup_tag}Movie request: <code>{escape(sess.query)}</code>  ({count} "
-                                        f"{'person' if count == 1 else 'people'})\nKey: <code>{qkey}</code>", rq_rows)
+    query = sess.query.strip()
+    if not query or len(query) > 240 or not core_key(normalize(query)):
+        await cb.answer("Please search using a film title and release year.", show_alert=True)
+        return
+    try:
+        decision = await _check_request(ctx, query)
+        if decision.state != "allow":
+            body, rows = await _request_redirect(ctx, query, decision)
+            sent = await _send(client, cb.from_user.id, body, rows)
+            if decision.state == "unready":
+                answer = "Catalogue is loading. Please try again shortly."
+            elif sent:
+                answer = "Check your private messages for the correct results."
+            elif decision.state == "series":
+                answer = "This looks like a series. Open the series bot."
+            else:
+                answer = "Film already indexed. Open me privately and search by title and year."
+            await cb.answer(answer, show_alert=True)
+            return
+        added = await _save_film_request(ctx, client, cb.from_user.id, query)
+    except Exception:
+        log.exception("film request failed")
+        await cb.answer("Couldn't check or save this request. Please try again.", show_alert=True)
+        return
+    extra = " Open me in private and press Start so I can message you." if group else ""
+    await cb.answer(("Requested. I'll message you when it's added." if added else
+                     "You're already waiting for this request.") + extra, show_alert=True)
 
 
 async def _report(ctx: Ctx, client, cb, arg: str) -> None:
@@ -2520,6 +2600,9 @@ def _media_of(m):
         return None, None
     name = getattr(media, "file_name", None) or ""
     ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    from multipart_release import split_part
+    if split_part(name):
+        return media, "split"
     if m.video or ext in VIDEO_EXTS or ext in SUB_EXTS or str(getattr(media, "mime_type", "") or "").startswith("video/"):
         return media, ext
     return None, None
@@ -3604,6 +3687,24 @@ async def on_admin_cmd(ctx: Ctx, client, m) -> None:
         finally:
             ctx.maintenance = None
     elif cmd == "requests":
+        if args and args[0].lower() == "audit":
+            from collections import Counter
+            counts = Counter()
+            examples = []
+            reqs = await ctx.store.open_requests(500)
+            for req in reqs:
+                decision = await _check_request(ctx, req["text"])
+                counts[decision.state] += 1
+                if decision.state == "available" and len(examples) < 12:
+                    examples.append(f"• {escape(req['text'])} → {escape(decision.films[0].label)}")
+            names = {"available":"Matching file evidence", "choose":"Ambiguous title",
+                     "series":"Likely series", "allow":"Still open / version or identity review", "unready":"Catalogue loading"}
+            lines = ["<b>Request audit — read only</b>", f"Checked {len(reqs)} open requests."]
+            lines += [f"{names[k]}: {v}" for k,v in sorted(counts.items())]
+            if examples:
+                lines += ["", *examples]
+            await say("\n".join(lines))
+            return
         page = int(args[0]) - 1 if args and args[0].isdigit() else 0
         all_reqs = await ctx.store.open_requests(500)
         total = len(all_reqs)
@@ -3792,31 +3893,61 @@ async def _alias(ctx: Ctx, text: str, say) -> None:
 
 
 # ---------------------------------------------------------------- background job
+async def reconcile_requests_once(ctx, client, *, notice_cap=60):
+    """Only close supported film matches after all live subscribers are notified."""
+    if not ctx.ready:
+        return 0
+    closed = attempts = 0
+    now = time.monotonic()
+    backoff = {k:v for k,v in getattr(ctx, "_request_notice_backoff", {}).items() if v > now}
+    ctx._request_notice_backoff = backoff
+    for req in await ctx.store.open_requests(500):
+        try:
+            decision = await _check_request(ctx, req["text"])
+            if decision.state != "available" or len(decision.films) != 1:
+                continue
+            f = decision.films[0]
+            label = escape(f.label)
+            reason = escape(decision.spec.reason)
+            body = f"<b>{label}</b> — your requested title is indexed."
+            if decision.spec.specific:
+                body = f"<b>{label}</b> — your requested version ({reason}) is indexed."
+            body += "\nOpen the film to check the files."
+            rows = _request_film_links(ctx, [f])
+            for uid in set(req["users"]) - set(req.get("notified", [])):
+                retry_key = (req["key"], req.get("ts"), uid)
+                if backoff.get(retry_key, 0) > now:
+                    continue
+                if attempts >= notice_cap:
+                    return closed
+                attempts += 1
+                # Recheck subscriptions before sending an old snapshot.
+                live = await ctx.store.get_request(req["key"])
+                if not live or not live.get("open") or live["text"] != req["text"] or live.get("ts") != req.get("ts") or uid not in live["users"] or uid in live.get("notified", []):
+                    continue
+                try:
+                    await client.send_message(uid, body, parse_mode=HTML, reply_markup=kb(rows))
+                except FloodWait:
+                    return closed  # no busy retry or false acknowledgement
+                except Exception:
+                    if len(backoff) < 2000:
+                        backoff[retry_key] = now + 6*3600
+                    continue  # leave pending, rather than losing this user's request
+                await ctx.store.record_request_notice(req, uid)
+                await asyncio.sleep(.05)
+            if await ctx.store.close_notified_request(req):
+                closed += 1
+                ctx.stats.add("request_fulfilled")
+        except Exception:
+            log.exception("request reconciliation failed")
+    return closed
+
+
 async def requests_job(ctx: Ctx, client, every: int = 600) -> None:
-    """Tell requesters when their film shows up (exact title matches only)."""
     while True:
         await asyncio.sleep(every)
-        if not ctx.ready:
-            continue
         try:
-            for req in await ctx.store.open_requests(200):
-                from group_search import quality_query,normalize_quality
-                title,q=quality_query(req["text"])
-                res = await asyncio.to_thread(ctx.index.search, title)
-                if res.kind == "match" and res.hits[0].match == "exact" and not res.corrected \
-                        and not res.year_relaxed:
-                    if q and not any(normalize_quality(v.res)==q for v in await load_variants(ctx,res.hits[0].film.id)):continue
-                    label = res.hits[0].film.label+(f" · {q}" if q else "")
-                    for uid in req["users"]:
-                        try:
-                            await client.send_message(uid, f"<b>{escape(label)}</b> is now available. "
-                                                           "Send me the name to get it.", parse_mode=HTML)
-                        except FloodWait as e:
-                            await asyncio.sleep(e.value + 1)
-                        except Exception:
-                            pass                              # blocked the bot, etc.
-                    await ctx.store.close_request(req["key"])
-                    ctx.stats.add("request_fulfilled")
+            await reconcile_requests_once(ctx, client)
         except Exception:
             log.exception("requests job failed")
 
@@ -4600,3 +4731,4 @@ def register(client, ctx: Ctx) -> None:
     add(CallbackQueryHandler(_bind(ctx, on_cb)))
     add(ChatJoinRequestHandler(_bind(ctx, on_join_request)))
     add(ChatMemberUpdatedHandler(_bind(ctx, on_chat_member)))
+

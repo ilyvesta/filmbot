@@ -62,3 +62,143 @@ class TargetEvidenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(await target_valid(db,a,require_existing=True))
         await ensure_target(db,a,1)
         self.assertEqual(f.writes,0)
+
+
+class ObservedReleaseHandleTests(unittest.TestCase):
+    def test_exact_observed_at_handles_and_group_candidates(self):
+        from parse import parse_filename
+        cases = [
+            ("MoviezzClub Jack Reacher Never Go Back", "@MoviezzClub_Jack.Reacher.Never.Go.Back.2016.720p.mkv", "Jack Reacher Never Go Back", 2016),
+            ("ML Anugraheethan Antony", "@ML_Anugraheethan_Antony_2021_720p.mkv", "Anugraheethan Antony", 2021),
+            ("TM LMO Aiyaary", "@TM_LMO Aiyaary 2018 Hindi 480p HEVC.mkv", "Aiyaary", 2018),
+            ("Cinematic world Notebook", "@Cinematic_world Notebook.2006.720p.mkv", "Notebook", 2006),
+            ("Mc Media Bachelor Party", "@Mc_Media Bachelor Party [2012] HDRip.mkv", "Bachelor Party", 2012),
+            ("Horror Box Cabin Fever", "@Horror_Box Cabin Fever (2016) HDRip.mkv", "Cabin Fever", 2016),
+            ("Rarefilms The Wind Will Carry Us", "@Rarefilms_The.Wind.Will.Carry.Us.1999.DVDRip.avi", "The Wind Will Carry Us", 1999),
+            ("PM Linkz Annabelle", "@PM_Linkz Annabelle [2014] 480p.mkv", "Annabelle", 2014),
+            ("TamilDubbed Toy Story 2", "@CC_TamilDubbed.Toy.Story.2.1999.BluRay.mkv", "Toy Story 2", 1999),
+            ("Dvdd World Seventh Son", "@DVDD_WORLD SEVENTH SON 2014 720p.mkv", "Seventh Son", 2014),
+            ("Moviez Time 211", "@Moviez_Time 211[2018][English]WEB-DL.mkv", "211", 2018),
+            ("SF Links The Guardians", "@SF_Links.The.Guardians.2017.720p.mkv", "The Guardians", 2017),
+            ("cinemaathattakam chanel Rigodon", "@cinemaathattakam_chanel Rigodon (2012).avi", "Rigodon", 2012),
+            ("a2z moviez Danny", "@a2z_moviez Danny (2020).mkv", "Danny", 2020),
+            ("Movies Trigger Interstellar", "@Movies_Trigger_Interstellar_2014_BDRip.mkv", "Interstellar", 2014),
+            ("Mallu Rockers Decoys", "@Mallu_Rockers Decoys[2004][DVDRip].mkv", "Decoys", 2004),
+            ("bb movie Outside the Wire", "@bb_movie.Outside.the.Wire.2021.720p.mkv", "Outside the Wire", 2021),
+            ("Sinhala Movies Pitasakwala", "@Sinhala_Movies Pitasakwala_2008.mkv", "Pitasakwala", 2008),
+            ("CinemaBucket Nenjam Marappathillai", "@CinemaBucket_Nenjam_Marappathillai_2021_720p.mkv", "Nenjam Marappathillai", 2021),
+            ("PM Mallu Love Action Drama", "@PM_Mallu.Love.Action.Drama.2019.HDrip.mkv", "Love Action Drama", 2019),
+            ("ACF movies Anjani Putra", "@ACF_movies Anjani Putra _2017_ Kannada HDTVRip.mkv", "Anjani Putra", 2017),
+        ]
+        for stored, raw, title, year in cases:
+            with self.subTest(stored=stored):
+                parsed = parse_filename(raw)
+                self.assertEqual((normalize(parsed.title), parsed.year), (normalize(title), year))
+                self.assertEqual(parsed.kind, "movie")
+                self.assertIsNotNone(re.search(PREFIX_TITLE_QUERY, stored, re.I))
+                move, reason = proposed_prefix_move(source(stored, year), file(raw, x=parsed.ext), {})
+                self.assertIsNone(reason)
+                self.assertEqual(move["target"], film_id(normalize(title),year))
+                self.assertTrue(move["require_existing"] and move["require_video_evidence"])
+
+    def test_no_bare_label_or_missing_evidence_is_stripped_by_new_rule(self):
+        from parse import strip_audited_prefix
+        for value in ("Horror Box.2019.mkv", "Cinematic World.2020.mkv",
+                      "Tamil Padam.2010.mkv", "@TM_LMO Unconfirmed Title",
+                      "@RarefilmsExtra_The.Film.2019.mkv", "@ML_Unknown"):
+            with self.subTest(value=value):
+                self.assertEqual(strip_audited_prefix(value), value)
+
+
+class MetadataPlaceholderTests(unittest.TestCase):
+    def test_mixed_subtitles_each_require_independent_dated_video_target(self):
+        from film_repair import proposed_placeholder_move
+        old=source('2001 Malayalam Subtitles',None)
+        for title in ('Samsara','Amelie','Lagaan'):
+            raw=f'@WMR_{title}.2001.Malayalam.Subtitles.srt'
+            a,why=proposed_placeholder_move(old,dict(file(raw,cap='[HM].'+raw),x='SRT'),{})
+            self.assertIsNone(why)
+            self.assertEqual(a['target'],film_id(normalize(title),2001))
+            self.assertTrue(a['require_existing'] and a['require_video_evidence'])
+        for raw,extra in (('@WMR_Amelie.2000.Malayalam.Subtitles.srt',{}),('@WMR_Amelie.2001.Korean.Subtitles.srt',{}),('@WMR_Amelie.2001.Malayalam.Subtitles.srt',{'cap':'Other Film (2001)'}),('Amelie.2001.Malayalam.Subtitles.srt',{}),('@WMR_Amelie.2001.Malayalam.Subtitles.S01E01.srt',{})):
+            self.assertIsNone(proposed_placeholder_move(old,dict(file(raw,**extra),x='SRT'),{})[0],raw)
+    def test_numeric_titles_preserved(self):
+        from film_repair import proposed_placeholder_move,proposed_placeholder_or_year_move
+        self.assertIsNone(proposed_placeholder_move(source('2012',None),file('2012.2009.720p.mkv'),{})[0])
+        self.assertEqual(proposed_placeholder_or_year_move(source('2012',None),file('2012.2009.720p.mkv'),{})[0]['target'],film_id(normalize('2012'),2009))
+        self.assertIsNone(proposed_placeholder_move(source('2001 A Space Odyssey',None),file('@WMR_2001.A.Space.Odyssey.1968.1080p.mkv'),{})[0])
+    def test_glued_release_year_with_known_prefix(self):
+        from parse import parse_filename
+        p=parse_filename('DVDWO_8_Thottakkal_2017Tamil_1080p_HQ_HDRip_X265_HEVC_AAC_1GB.mkv')
+        self.assertEqual((normalize(p.title),p.year),('8 thottakkal',2017))
+        self.assertEqual(normalize(parse_filename('DVDWO_Unknown_Title.mkv').title),'dvdwo unknown title')
+
+    def test_generic_subtitle_label_does_not_create_movie(self):
+        from parse import parse_filename,parse_best,is_junk
+        self.assertTrue(is_junk(parse_filename('Subtitle : English.srt').title))
+        self.assertEqual(normalize(parse_best('Subtitle : English.srt','Amelie (2001)').title),'amelie')
+        self.assertEqual(parse_filename('The Subtitle (2010).mkv').year,2010)
+        self.assertFalse(is_junk(parse_filename('Subtitle : English.mp4').title))
+
+class LeadingPromoRepairTests(unittest.TestCase):
+    def test_verified_compound_prefixes_and_cvm_dot(self):
+        from parse import parse_filename,strip_audited_prefix
+        cases=[
+            ("CVM King Arthur Legend of the Sword","CVM.King.Arthur.Legend.of.the.Sword.2017.480p.BluRay.mkv","King Arthur Legend of the Sword",2017),
+            ("Movies Roberrt","@EE_MOVIES_Roberrt_2021_Kannada_WEB_HDRip_x264_MP3.mkv","Roberrt",2021),
+            ("Movies Minnaram","@Star_Movies_Minnaram_1994_Malayalam.mp4","Minnaram",1994),
+            ("Movies Dont Breathe 2","@YT_Movies_Dont_Breathe_2_2021_480p_WEB_HD_x264.mkv","Dont Breathe 2",2021),
+            ("Movies Uriyadi 2","@MALAYALAM_MOVIES_URIYADI_2_2019.mkv","Uriyadi 2",2019),
+            ("movies cafe Snake Eyes G I Joe Origins","@Hezz_movies_cafe_Snake_Eyes_G_I_Joe_Origins_2021_720p_AMZN_WEB.mkv","Snake Eyes G I Joe Origins",2021),
+            ("movies katta official Malang","movies_katta_official.Malang(2020).Hindi.480p.mkv","Malang",2020),
+        ]
+        for old,raw,title,year in cases:
+            with self.subTest(raw=raw):
+                self.assertNotEqual(strip_audited_prefix(raw),raw)
+                p=parse_filename(raw);self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+                a,why=proposed_prefix_move(source(old,year),file(raw,cap="[HM]."+raw),{})
+                self.assertIsNone(why)
+                self.assertEqual(a["target"],film_id(normalize(title),year))
+                self.assertTrue(a["require_existing"] and a["require_video_evidence"])
+
+    def test_copied_caption_is_not_conflict_or_independent_title(self):
+        from film_repair import verbatim_filename_caption
+        raw="@BM_Links.Death.Race.2.2010.720p.BRrip.x264.mp4"
+        s=source("BM Links Death Race 2",2010)
+        for cap in (raw,"[HM]."+raw):
+            self.assertTrue(verbatim_filename_caption(raw,cap))
+            a,why=proposed_prefix_move(s,file(raw,cap=cap,x="MP4"),{})
+            self.assertIsNone(why)
+            self.assertEqual(a["target"],film_id(normalize("Death Race 2"),2010))
+        for cap in ("[HM]."+raw+"\nAnother Film (2010)","[HM]."+raw.replace("2010","2011"),"Death Race 2 (2010)","[OTHER]."+raw):
+            self.assertFalse(verbatim_filename_caption(raw,cap))
+            self.assertIsNone(proposed_prefix_move(s,file(raw,cap=cap,x="MP4"),{})[0])
+
+    def test_yearless_source_requires_real_dated_filename_and_destination(self):
+        from film_repair import needs_strict_prefix
+        s=source("Movies Dhairyam",None)
+        raw="@Mallu_Movies_Dhairyam__2017__Kannada.mkv"
+        d=file(raw)
+        self.assertTrue(needs_strict_prefix(s,d,{}))
+        a,why=proposed_prefix_move(s,d,{})
+        self.assertIsNone(why)
+        self.assertEqual((a["title"],a["year"]),("Dhairyam",2017))
+        self.assertTrue(a["require_existing"] and a["require_video_evidence"])
+        self.assertIsNone(proposed_prefix_move(s,file("@Mallu_Movies_Dhairyam.mkv"),{})[0])
+        self.assertIsNone(proposed_prefix_move(source("Movies Dhairyam",2021),d,{})[0])
+        self.assertIsNone(proposed_prefix_move(dict(s,locked=True),d,{})[0])
+
+    def test_no_generic_movies_or_cvm_word_rule(self):
+        from parse import strip_audited_prefix
+        for raw in ("Movies Like This.2019.720p.mkv","CVM Story 2019.720p.mkv",
+                    "CVM.Story.2019.mkv","@Unknown_Movies_Story_2019_720p.mkv",
+                    "@EE_MOVIES_Unknown_Title.mkv","@EE_MOVIES_EXTRA_Unknown_Title.mkv"):
+            self.assertEqual(strip_audited_prefix(raw),raw)
+
+    def test_targeted_scope_has_only_three_families(self):
+        from film_repair import LEADING_PROMOS_QUERY,LEADING_PROMOS_SCOPE,PREFIX_SCOPES
+        self.assertIn(LEADING_PROMOS_SCOPE,PREFIX_SCOPES)
+        for text in ("BM LINKS Contagion","CVM King Arthur","Movies Anarkali","movies"):
+            self.assertIsNotNone(re.search(LEADING_PROMOS_QUERY,text,re.I))
+        for text in ("The Movies","Movie Fanatics Notebook","Cinematic World Notebook","CVMore Story"):
+            self.assertIsNone(re.search(LEADING_PROMOS_QUERY,text,re.I))

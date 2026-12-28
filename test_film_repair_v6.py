@@ -72,6 +72,45 @@ class Identity(unittest.TestCase):
         self.assertEqual(a["target"],self.target["_id"])
 
 class RepairPolicy(unittest.TestCase):
+    def test_new_prefix_caption_must_independently_agree(self):
+        from film_repair import proposed_prefix_move
+        source=film("Cine Beacon Joseph",2018)
+        d=file("a",source,"@Cine_Beacon.Joseph.2018.Malayalam.DVDRip.885MB.mkv",cap="Movie: Joseph (2018)\nQuality: DVDRip")
+        a,why=proposed_prefix_move(source,d,{})
+        self.assertIsNone(why);self.assertEqual(a["target"],fid("Joseph",2018))
+        for cap in ("🎬 **Movie: Joseph (2018)**\nQuality: DVDRip","Movie: Joseph\nYear: 2018\n@Cine_Beacon"):
+            self.assertIsNotNone(proposed_prefix_move(source,dict(d,cap=cap),{})[0],cap)
+        for cap in ("Joseph\nYear: 2019","Joseph (2019)","Another Film (2018)","Quality: DVDRip","Joseph (2018)\nAnother Film (2018)"):
+            self.assertIsNone(proposed_prefix_move(source,dict(d,cap=cap),{})[0],cap)
+        self.assertIsNone(proposed_prefix_move(film("Cine Beacon Joseph",2018,locked=True),d,{})[0])
+        old=film("BM Links Joseph",2018)
+        self.assertIsNone(proposed_prefix_move(old,file("a",old,"@BM_Links.Joseph.2018.720p.mkv",cap="Joseph (2018)"),{})[0])
+
+    def test_hurt_locker_explicit_2009_alias_with_caption_requires_existing_video(self):
+        from film_repair import proposed_prefix_move
+        s=film("| The Hurt Locker",2009,n=2)
+        d=file("a",s,"| The Hurt Locker (2009) 480p [Hindi+English] BluRay.mkv",cap="The Hurt Locker (2009)")
+        a,why=proposed_prefix_move(s,d,{})
+        self.assertIsNone(why)
+        self.assertEqual(a["target"],fid("The Hurt Locker",2008))
+        self.assertTrue(a["require_video_evidence"])
+        self.assertIsNone(proposed_prefix_move(s,dict(d,cap="Different Film (2009)"),{})[0])
+        self.assertIsNone(proposed_prefix_move(s,dict(d,n="The Hurt Locker 2010 720p.mkv"),{})[0])
+        self.assertIsNone(proposed_prefix_move(dict(s,locked=True),d,{})[0])
+        other=film("Unrelated Film",2009)
+        self.assertIsNone(proposed_prefix_move(other,file("b",other,"Unrelated Film 2009 720p.mkv"),{})[0])
+
+    def test_hurt_locker_film_pok_compound_caption(self):
+        from film_repair import proposed_prefix_move,HURT_SOURCE_IDS
+        s=film("Film pok The Hurt Locker",2008)
+        d=file("a",s,"Film_pok.The.Hurt.Locker.2008.720p.BluRay.mp4",cap="[HM].Film_pok.The.Hurt.Locker.2008.720p.BluRay.mp4")
+        a,why=proposed_prefix_move(s,d,{})
+        self.assertIsNone(why);self.assertEqual(a["target"],fid("The Hurt Locker",2008))
+        self.assertIn(s["_id"],HURT_SOURCE_IDS)
+        self.assertNotIn(fid("The Hurt Locker",2008),HURT_SOURCE_IDS)
+        self.assertEqual(len(HURT_SOURCE_IDS),4)
+        self.assertIsNone(proposed_prefix_move(s,dict(d,cap="[HM].Film_pok.Different.Film.2008.720p.mp4"),{})[0])
+
     def test_promo_and_safe_redirect(self):
         s=film("@WMR Annabelle",2014)
         f=file("a",s,"@WMR_Annabelle_2014_720p.mkv")
@@ -187,7 +226,7 @@ class ScanColl(Coll):
                 if d.get(k) not in v["$in"]: return False
             elif not super().matches(d,{k:v}): return False
         return True
-    def find(self,q): return Cursor([d for d in self.rows.values() if self.matches(d,q)])
+    def find(self,q,projection=None): return Cursor([d for d in self.rows.values() if self.matches(d,q)])
     async def replace_one(self,q,d,upsert=False): self.rows[q["_id"]]=copy.deepcopy(d)
 
 class WholeScan(unittest.IsolatedAsyncioTestCase):
@@ -195,16 +234,16 @@ class WholeScan(unittest.IsolatedAsyncioTestCase):
         import asyncio, sys
         from unittest.mock import patch, AsyncMock
         import film_repair as repair
-        sources=[film("@WMR Annabelle",2014),film("@CC Jumanji",1995),film("Tenet",2020)]
+        sources=[film("@WMR Annabelle",2014),film("@CC Jumanji",1995),film("Tenet",2020),film("Annabelle",2014),film("Jumanji",1995)]
         files=[file("a",sources[0],"@WMR_Annabelle_2014_720p.mkv"),
                file("b",sources[1],"@CC_Jumanji_1995_720p.mkv"),
-               file("c",sources[2],"Tenet.2020.720p.mkv")]
+               file("c",sources[2],"Tenet.2020.720p.mkv"),file("d",sources[3],"Annabelle.2014.1080p.mkv"),file("e",sources[4],"Jumanji.1995.1080p.mkv")]
         db=SimpleNamespace(films=ScanColl(sources),files=ScanColl(files),skips=ScanColl(),settings=ScanColl())
         ctx=SimpleNamespace(store=SimpleNamespace(db=db),index=FilmIndex(),catalogue_lock=asyncio.Lock(),
                             variant_cache=SimpleNamespace(invalidate=lambda _:None),filmrepair_stop=False)
         with patch.dict(sys.modules,{"handlers":SimpleNamespace(_edit=AsyncMock())}), patch.object(repair,"PAGE_SIZE",1):
             plan=await repair.preview(ctx,None,{}, {},None)
-            self.assertEqual((plan["checked"],plan["files"],plan["proposed"],plan["group_count"]),(3,3,2,2))
+            self.assertEqual((plan["checked"],plan["files"],plan["proposed"],plan["group_count"]),(5,5,2,2))
             self.assertEqual(plan["status"],"preview")
             self.assertEqual(db.files.rows,{f["_id"]:f for f in files})
             plan["status"]="applying"
@@ -219,12 +258,62 @@ class WholeScan(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(db.files.rows["a"]["f"],fid("Annabelle",2014))
             self.assertEqual(db.files.rows["b"]["f"],fid("Jumanji",1995))
             self.assertEqual(db.files.rows["c"]["f"],sources[2]["_id"])
+    async def test_all_strict_prefix_and_alias_no_general_fallback(self):
+        import sys
+        from unittest.mock import patch, AsyncMock
+        import film_repair as repair
+        good=film("GC The Hurt Locker",2008)
+        alias=film("The Hurt Locker",2009)
+        canon=film("The Hurt Locker",2008)
+        mixed=film("GC Annabelle",2014,n=2)
+        ann=film("Annabelle",2014)
+        no_target=film("@WMR Tenet",2020)
+        docs=[file("a",good,"GC_The.Hurt.Locker.2008.720p.mkv"),
+              file("b",alias,"The.Hurt.Locker.2009.720p.mkv"),
+              file("c",canon,"The.Hurt.Locker.2008.1080p.mkv"),
+              file("d",mixed,"GC_Annabelle.2014.720p.mkv"),
+              file("e",mixed,"GC_Annabelle.2014.1080p.mkv",cap="Other Film (2014)"),
+              file("f",ann,"Annabelle.2014.720p.mkv"),
+              file("g",no_target,"@WMR_Tenet_2020_720p.mkv")]
+        db=SimpleNamespace(films=ScanColl([good,alias,canon,mixed,ann,no_target]),files=ScanColl(docs),skips=ScanColl(),settings=ScanColl())
+        ctx=SimpleNamespace(store=SimpleNamespace(db=db),filmrepair_stop=False)
+        with patch.dict(sys.modules,{"handlers":SimpleNamespace(_edit=AsyncMock())}):
+            plan=await repair.preview(ctx,None,{}, {},None)
+        self.assertEqual(plan["proposed"],2)
+        for i in range(2):
+            group=await repair.get_group(db,plan,i)
+            self.assertEqual(group["redirect"],canon["_id"])
+            self.assertTrue(group["actions"][0]["require_video_evidence"])
+        self.assertEqual(db.files.rows,{d["_id"]:d for d in docs})
+
+    async def test_all_splits_metadata_placeholder_but_never_redirects(self):
+        import sys
+        from unittest.mock import patch,AsyncMock
+        import film_repair as repair
+        bad=film("2001 Malayalam Subtitles",None,n=3)
+        a=film("Amelie",2001); b=film("Lagaan",2001)
+        raw="@WMR_Amelie.2001.Malayalam.Subtitles.srt"
+        docs=[dict(file("a",bad,raw,cap="[HM]."+raw),x="SRT"),
+              dict(file("b",bad,"@WMR_Lagaan.2001.Malayalam.Subtitles.srt"),x="SRT"),
+              dict(file("c",bad,"@WMR_Samsara.2001.Malayalam.Subtitles.srt"),x="SRT"),
+              file("d",a,"Amelie.2001.720p.mkv"),file("e",b,"Lagaan.2001.720p.mkv")]
+        db=SimpleNamespace(films=ScanColl([bad,a,b]),files=ScanColl(docs),skips=ScanColl(),settings=ScanColl())
+        ctx=SimpleNamespace(store=SimpleNamespace(db=db),filmrepair_stop=False)
+        with patch.dict(sys.modules,{"handlers":SimpleNamespace(_edit=AsyncMock())}):
+            plan=await repair.preview(ctx,None,{}, {},None)
+        self.assertEqual(plan["proposed"],2)
+        g=await repair.get_group(db,plan,0)
+        self.assertEqual({a["target"] for a in g["actions"]},{a["_id"],b["_id"]})
+        self.assertIsNone(g["redirect"])
+        self.assertFalse(g["all_files"])
+        self.assertEqual(db.files.rows,{d["_id"]:d for d in docs})
+
     async def test_scan_resume_from_persisted_cursor(self):
         import sys
         from unittest.mock import patch, AsyncMock
         import film_repair as repair
-        sources=[film("@WMR Annabelle",2014),film("@CC Jumanji",1995)]
-        files=[file("a",sources[0],"@WMR_Annabelle_2014_720p.mkv"),file("b",sources[1],"@CC_Jumanji_1995_720p.mkv")]
+        sources=[film("@WMR Annabelle",2014),film("@CC Jumanji",1995),film("Annabelle",2014),film("Jumanji",1995)]
+        files=[file("a",sources[0],"@WMR_Annabelle_2014_720p.mkv"),file("b",sources[1],"@CC_Jumanji_1995_720p.mkv"),file("d",sources[2],"Annabelle.2014.1080p.mkv"),file("e",sources[3],"Jumanji.1995.1080p.mkv")]
         db=SimpleNamespace(films=ScanColl(sources),files=ScanColl(files),skips=ScanColl(),settings=ScanColl())
         ctx=SimpleNamespace(store=SimpleNamespace(db=db),filmrepair_stop=False)
         original=repair.plan_group
@@ -237,7 +326,8 @@ class WholeScan(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((plan["status"],plan["group_count"]),("scan_paused",1))
             ctx.filmrepair_stop=False
             plan=await repair.preview(ctx,None,{}, {},None,await repair.state(db))
-            self.assertEqual((plan["status"],plan["checked"],plan["group_count"]),("preview",2,2))
+            self.assertEqual((plan["status"],plan["checked"],plan["group_count"]),("preview",4,2))
 
 if __name__=="__main__":
     unittest.main()
+

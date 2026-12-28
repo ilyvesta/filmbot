@@ -68,9 +68,12 @@ def _today() -> str:
     return date.today().isoformat()
 
 
-def dupe_key(film: str, size: int, ext: str | None, langs) -> tuple:
+def dupe_key(film: str, size: int, ext: str | None, langs, name="", uid=None) -> tuple:
     """Same film + exact same byte size = the same file. Subtitles also need the same language, so two
     different-language subtitle files that happen to be the same size are never mistaken for twins."""
+    from multipart_release import split_part
+    if split_part(name) or (ext or "").upper() == "SPLIT":
+        return (film, size, "multipart", uid or name)
     return (film, size, tuple(langs) if (ext or "").lower() in SUB_EXTS else None)
 
 
@@ -112,7 +115,7 @@ class MemoryStore:
         have: dict[tuple, str] = {}
         for r in self.files.values():
             if r.size:
-                have.setdefault(dupe_key(r.film, r.size, r.ext, r.langs), r.uid)
+                have.setdefault(dupe_key(r.film, r.size, r.ext, r.langs, r.name, r.uid), r.uid)
         for r in recs:
             if r.uid in self.files:
                 known += 1
@@ -123,7 +126,7 @@ class MemoryStore:
                 if r.caption:
                     old.caption = r.caption
                 continue
-            key = dupe_key(r.film, r.size, r.ext, r.langs)
+            key = dupe_key(r.film, r.size, r.ext, r.langs, r.name, r.uid)
             if r.size and (key in have or key in seen) and not (r.ch in recovery_channels and r.tg_file_id):
                 look.append((r, have.get(key) or seen[key]))
                 continue
@@ -203,7 +206,7 @@ class MemoryStore:
         for r in sorted(self.files.values(), key=lambda r: (r.film, r.size, r.uid)):
             if not r.size:
                 continue
-            key = dupe_key(r.film, r.size, r.ext, r.langs)
+            key = dupe_key(r.film, r.size, r.ext, r.langs, r.name, r.uid)
             if key in first:
                 if len(out) >= limit:
                     break
@@ -383,6 +386,8 @@ class MemoryStore:
         d = self.reqs.get(key)
         if d and uid in d["u"]:
             d["u"].remove(uid)
+            if uid in d.get("notified", []):
+                d["notified"].remove(uid)
             if not d["u"]:
                 d["open"] = False
 
@@ -396,7 +401,7 @@ class MemoryStore:
         """(people asking, is this a brand-new request, did this person just add themselves)"""
         d = self.reqs.get(qkey)
         if d is None or not d["open"]:
-            self.reqs[qkey] = {"t": text, "u": [uid], "open": True}
+            self.reqs[qkey] = {"t": text, "u": [uid], "open": True, "ts": time.time_ns(), "notified": []}
             return 1, True, True
         added = uid not in d["u"]
         if added:
@@ -404,8 +409,28 @@ class MemoryStore:
         return len(d["u"]), False, added
 
     async def open_requests(self, limit: int = 50) -> list[dict]:
-        rows = [{"key": k, "text": d["t"], "users": list(d["u"])} for k, d in self.reqs.items() if d["open"]]
+        rows = [{"key": k, "text": d["t"], "users": list(d["u"]),
+                 "ts": d.get("ts"), "notified": list(d.get("notified", []))}
+                for k, d in self.reqs.items() if d["open"]]
         return sorted(rows, key=lambda r: -len(r["users"]))[:limit]
+
+    async def record_request_notice(self, req: dict, uid: int) -> bool:
+        d = self.reqs.get(req["key"])
+        if not d or not d["open"] or d.get("ts") != req.get("ts") or d["t"] != req["text"] or uid not in d["u"]:
+            return False
+        notices = d.setdefault("notified", [])
+        if uid not in notices:
+            notices.append(uid)
+        return True
+
+    async def close_notified_request(self, req: dict) -> bool:
+        d = self.reqs.get(req["key"])
+        if not d or not d["open"] or d.get("ts") != req.get("ts") or d["t"] != req["text"]:
+            return False
+        if not set(d["u"]) <= set(d.get("notified", [])):
+            return False
+        d["open"] = False
+        return True
 
     async def close_request(self, qkey: str) -> None:
         if qkey in self.reqs:
@@ -413,7 +438,8 @@ class MemoryStore:
 
     async def get_request(self, qkey: str) -> dict | None:
         d = self.reqs.get(qkey)
-        return {"key": qkey, "text": d["t"], "users": list(d["u"]), "open": d["open"]} if d else None
+        return {"key": qkey, "text": d["t"], "users": list(d["u"]), "open": d["open"],
+                "ts": d.get("ts"), "notified": list(d.get("notified", []))} if d else None
 
     async def delete_request(self, qkey: str) -> bool:
         return bool(self.reqs.pop(qkey, None))
@@ -630,8 +656,8 @@ class MemoryStore:
     async def existing_lookalike(self, rec):
         if not rec.size:
             return None
-        key = dupe_key(rec.film,rec.size,rec.ext,rec.langs)
-        return next((r.uid for r in self.files.values() if r.uid != rec.uid and r.size and dupe_key(r.film,r.size,r.ext,r.langs)==key),None)
+        key = dupe_key(rec.film,rec.size,rec.ext,rec.langs,rec.name,rec.uid)
+        return next((r.uid for r in self.files.values() if r.uid != rec.uid and r.size and dupe_key(r.film,r.size,r.ext,r.langs,r.name,r.uid)==key),None)
 
     async def seen_file_ids(self, uids):
         return set(uids) & (self.files.keys() | self.skipped.keys())
@@ -710,11 +736,11 @@ class MongoStore:
         if sized:
             async for d in self.db.files.find({"f": {"$in": list({r.film for r in sized})},
                                                "z": {"$in": list({r.size for r in sized})}},
-                                              {"f": 1, "z": 1, "x": 1, "l": 1}):
-                existing.setdefault(dupe_key(d["f"], d["z"], d.get("x"), d.get("l", ())), d["_id"])
+                                              {"f": 1, "z": 1, "x": 1, "l": 1, "n": 1}):
+                existing.setdefault(dupe_key(d["f"], d["z"], d.get("x"), d.get("l", ()), d.get("n", ""), d["_id"]), d["_id"])
         new, look, seen = [], [], {}
         for r in fresh:
-            key = dupe_key(r.film, r.size, r.ext, r.langs)
+            key = dupe_key(r.film, r.size, r.ext, r.langs, r.name, r.uid)
             if r.size and (key in existing or key in seen) and not (r.ch in recovery_channels and r.tg_file_id):
                 look.append((r, existing.get(key) or seen[key]))    # same film, same byte size: a re-upload
                 continue
@@ -825,7 +851,7 @@ class MongoStore:
         def flush() -> None:
             first: dict[tuple, str] = {}
             for d in group:
-                k = dupe_key(d["f"], d["z"], d.get("x"), d.get("l", ()))
+                k = dupe_key(d["f"], d["z"], d.get("x"), d.get("l", ()), d.get("n", ""), d["_id"])
                 if k in first:
                     out.append({"uid": d["_id"], "film": d["f"], "size": d["z"], "name": d.get("n", ""),
                                 "ch": d.get("c", 0), "mid": d.get("m", 0), "keep": first[k]})
@@ -1087,10 +1113,8 @@ class MongoStore:
         return [{"key": d["_id"], "text": d["t"]} async for d in self.db.requests.find({"u": uid, "open": True})]
 
     async def cancel_request(self, key: str, uid: int) -> None:
-        await self.db.requests.update_one({"_id": key}, {"$pull": {"u": uid}})
-        d = await self.db.requests.find_one({"_id": key})
-        if d is not None and not d.get("u"):
-            await self.db.requests.update_one({"_id": key}, {"$set": {"open": False}})
+        await self.db.requests.update_one({"_id": key, "open": True}, {"$pull": {"u": uid, "notified": uid}})
+        await self.db.requests.update_one({"_id": key, "open": True, "u": []}, {"$set": {"open": False}})
 
     async def banned_ids(self) -> set[int]:
         return {d["_id"] async for d in self.db.users.find({"b": True}, {"_id": 1})}
@@ -1099,29 +1123,58 @@ class MongoStore:
         await self.db.users.update_one({"_id": uid}, {"$set": {"b": flag}}, upsert=True)
 
     async def add_request(self, qkey: str, text: str, uid: int) -> tuple[int, bool, bool]:
-        """(people asking, is this a brand-new request, did this person just add themselves)"""
-        d = await self.db.requests.find_one({"_id": qkey})
-        if d is None or not d.get("open"):
-            await self.db.requests.replace_one({"_id": qkey}, {"t": text, "u": [uid], "open": True,
-                                                               "ts": int(time.time())}, upsert=True)
-            return 1, True, True
-        if uid in d["u"]:
-            return len(d["u"]), False, False
-        await self.db.requests.update_one({"_id": qkey}, {"$addToSet": {"u": uid}})
-        d = await self.db.requests.find_one({"_id": qkey})
-        return len(d["u"]), False, True
+        """Use conditional updates so a concurrent reconciliation cannot swallow a new requester."""
+        from pymongo.errors import DuplicateKeyError
+        for _ in range(5):
+            d = await self.db.requests.find_one({"_id": qkey})
+            if not d or not d.get("open"):
+                doc = {"_id": qkey, "t": text, "u": [uid], "open": True,
+                       "ts": time.time_ns(), "notified": []}
+                if d is None:
+                    try:
+                        await self.db.requests.insert_one(doc)
+                        return 1, True, True
+                    except DuplicateKeyError:
+                        continue
+                result = await self.db.requests.replace_one(
+                    {"_id": qkey, "open": {"$ne": True}, "ts": d.get("ts")}, doc)
+                if result.matched_count:
+                    return 1, True, True
+                continue
+            result = await self.db.requests.update_one(
+                {"_id": qkey, "open": True, "ts": d.get("ts")},
+                {"$addToSet": {"u": uid}})
+            if result.matched_count:
+                return len(d["u"]) + int(bool(result.modified_count)), False, bool(result.modified_count)
+        raise RuntimeError("Request changed concurrently; retry")
 
     async def open_requests(self, limit: int = 50) -> list[dict]:
-        rows = [{"key": d["_id"], "text": d["t"], "users": d["u"]}
+        rows = [{"key": d["_id"], "text": d["t"], "users": d["u"],
+                 "ts": d.get("ts"), "notified": d.get("notified", [])}
                 async for d in self.db.requests.find({"open": True}).limit(500)]
         return sorted(rows, key=lambda r: -len(r["users"]))[:limit]
+
+    async def record_request_notice(self, req: dict, uid: int) -> bool:
+        result = await self.db.requests.update_one(
+            {"_id": req["key"], "open": True, "ts": req.get("ts"), "t": req["text"], "u": uid},
+            {"$addToSet": {"notified": uid}})
+        return bool(result.matched_count)
+
+    async def close_notified_request(self, req: dict) -> bool:
+        # Atomically test the LIVE subscriber set; new subscriptions are not lost.
+        result = await self.db.requests.update_one(
+            {"_id": req["key"], "open": True, "ts": req.get("ts"), "t": req["text"],
+             "$expr": {"$setIsSubset": ["$u", {"$ifNull": ["$notified", []]}]}},
+            {"$set": {"open": False}})
+        return bool(result.modified_count)
 
     async def close_request(self, qkey: str) -> None:
         await self.db.requests.update_one({"_id": qkey}, {"$set": {"open": False}})
 
     async def get_request(self, qkey: str) -> dict | None:
         d = await self.db.requests.find_one({"_id": qkey})
-        return {"key": d["_id"], "text": d["t"], "users": d.get("u", []), "open": d.get("open", False)} if d else None
+        return {"key": d["_id"], "text": d["t"], "users": d.get("u", []), "open": d.get("open", False),
+                "ts": d.get("ts"), "notified": d.get("notified", [])} if d else None
 
     async def delete_request(self, qkey: str) -> bool:
         res = await self.db.requests.delete_one({"_id": qkey})
@@ -1358,9 +1411,9 @@ class MongoStore:
     async def existing_lookalike(self, rec):
         if not rec.size:
             return None
-        key = dupe_key(rec.film,rec.size,rec.ext,rec.langs)
-        async for d in self.db.files.find({"f":rec.film,"z":rec.size},{"f":1,"z":1,"x":1,"l":1}):
-            if d["_id"] != rec.uid and dupe_key(d["f"],d["z"],d.get("x"),d.get("l",()))==key:
+        key = dupe_key(rec.film,rec.size,rec.ext,rec.langs,rec.name,rec.uid)
+        async for d in self.db.files.find({"f":rec.film,"z":rec.size},{"f":1,"z":1,"x":1,"l":1,"n":1}):
+            if d["_id"] != rec.uid and dupe_key(d["f"],d["z"],d.get("x"),d.get("l",()),d.get("n",""),d["_id"])==key:
                 return d["_id"]
         return None
 
@@ -1401,3 +1454,4 @@ class MongoStore:
                 "requests": await self.db.requests.count_documents({"open": True}),
                 "supporters": await self.db.users.count_documents({"su": {"$gte": today}}),
                 "db_mb": round((stats.get("dataSize", 0) + stats.get("indexSize", 0)) / 1e6)}
+

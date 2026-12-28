@@ -87,6 +87,8 @@ async def main() -> None:
     client = Client("moviebot", api_id=cfg.api_id, api_hash=cfg.api_hash, bot_token=cfg.bot_token,
                     in_memory=True)
     ctx.auto_queue = asyncio.Queue(maxsize=200)
+    from chromatic_runtime import register as register_chromatic, notice_hour, public_enabled
+    chromatic = register_chromatic(client, ctx)
     handlers.register(client, ctx)
 
     runner = web.AppRunner(web_app(ctx, client))
@@ -111,6 +113,10 @@ async def main() -> None:
             BotCommand("survey", "Community survey"),
             BotCommand("help", "How it works"),
             BotCommand("about", "About this bot"),
+            *([BotCommand("chromatic", "Daily film colour challenge"),
+               BotCommand("chromatic_on", f"Daily game reminder ({notice_hour():02d}:00 Lagos)"),
+               BotCommand("chromatic_off", "Stop game reminders"),
+               BotCommand("chromatic_top", "Game leaderboard")] if chromatic and public_enabled() else []),
         ])
     except Exception:
         log.warning("couldn't set the command menu", exc_info=True)
@@ -125,6 +131,8 @@ async def main() -> None:
              asyncio.create_task(handlers.sweeper(ctx, client)), asyncio.create_task(handlers.stats_job(ctx, client)),
              asyncio.create_task(heartbeat(ctx, client)), asyncio.create_task(auto_index_worker(ctx)),
              asyncio.create_task(catchup_worker(ctx, client))]
+    if chromatic:
+        tasks.append(asyncio.create_task(chromatic.run(client)))
     await idle()
     for t in tasks:
         t.cancel()
