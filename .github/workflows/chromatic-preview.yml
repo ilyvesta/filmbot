@@ -6,7 +6,19 @@ on:
 permissions:
   contents: read
 jobs:
+  game:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m py_compile chromatic_api.py chromatic_game.py chromatic_runtime.py app.py
+      - run: python -m unittest discover -v -p 'test_*.py'
   provider:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

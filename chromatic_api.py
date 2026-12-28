@@ -50,10 +50,12 @@ class Cinechroma:
             raise ProviderError("Unexpected Cinechroma response")
         return obj
 
-    def list_films(self, *, max_pages=20):
+    def list_films(self, *, max_pages=20, updated_since=None):
         films = {}
         for page in range(1, max_pages + 1):
-            data = self._get("films", {"page": page, "limit": 100, "sort": "title"})
+            params={"page": page, "limit": 100, "sort": "title"}
+            if updated_since:params["updatedSince"]=updated_since
+            data = self._get("films", params)
             rows = data.get("films")
             if not isinstance(rows, list):
                 raise ProviderError("Film list is invalid")
