@@ -178,13 +178,41 @@ class RequestHandlers(RequestFixture):
             if uid==2:
                 raise RuntimeError("not reachable")
         client=N(send_message=AsyncMock(side_effect=send))
-        self.assertEqual(await reconcile_requests_once(self.ctx,client),0)
+        self.assertEqual(await reconcile_requests_once(self.ctx,client),1)
+        self.assertFalse((await st.get_request("a"))["open"])
         self.assertEqual((await st.get_request("a"))["notified"],[1])
         self.assertEqual(client.send_message.await_count,2)
         self.ctx._request_notice_backoff={}
         client.send_message=AsyncMock()
-        self.assertEqual(await reconcile_requests_once(self.ctx,client),1)
+        self.assertEqual(await reconcile_requests_once(self.ctx,client),0)
         self.assertEqual(client.send_message.await_count,1)
         self.assertEqual(client.send_message.await_args.args[0],2)
         self.assertTrue((await st.get_request("b"))["open"])
         self.assertTrue((await st.get_request("c"))["open"])
+
+    async def test_startup_cleanup_wrong_bot_and_invalid_not_missing(self):
+        from handlers import reconcile_requests_once
+        st=self.ctx.store
+        for key,text in [("a","Game of Thrones"),("b","From"),("c","!!!"),("d","Unknown Movie"),("e","Some Show S01E04")]:
+            await st.add_request(key,text,1)
+        client=N(send_message=AsyncMock())
+        self.assertEqual(await reconcile_requests_once(self.ctx,client),3)
+        self.assertEqual({r["key"] for r in await st.open_requests()},{"b","d"})
+        self.assertEqual(st.reqs["a"]["resolution"],"wrong_bot")
+        self.assertEqual(st.reqs["c"]["resolution"],"invalid")
+        self.assertEqual(client.send_message.await_count,2)
+
+    async def test_notification_cap_does_not_hold_queue_and_terminal_failure(self):
+        from handlers import reconcile_requests_once
+        f=self.film("Example",2020);self.file(f)
+        st=self.ctx.store
+        for uid in (1,2,3):await st.add_request("a","Example",uid)
+        class UserIsBlocked(Exception):pass
+        client=N(send_message=AsyncMock(side_effect=UserIsBlocked()))
+        self.assertEqual(await reconcile_requests_once(self.ctx,client,notice_cap=1),1)
+        self.assertFalse((await st.get_request("a"))["open"])
+        self.assertEqual(st.reqs["a"]["notice_failed"],[1])
+        client.send_message=AsyncMock()
+        await reconcile_requests_once(self.ctx,client)
+        self.assertFalse(st.reqs["a"]["notice_pending"])
+        self.assertEqual(client.send_message.await_count,2)
