@@ -12,6 +12,8 @@ on:
       - 'handlers.py'
       - 'ui.py'
       - 'multipart_release.py'
+      - 'parse.py'
+      - 'film_repair.py'
       - 'test_*'
       - 'app.py'
       - '.github/workflows/filtr-regression.yml'
