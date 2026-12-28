@@ -216,3 +216,52 @@ class RequestHandlers(RequestFixture):
         await reconcile_requests_once(self.ctx,client)
         self.assertFalse(st.reqs["a"]["notice_pending"])
         self.assertEqual(client.send_message.await_count,2)
+
+
+class AdminRequestLookupTests(unittest.IsolatedAsyncioTestCase):
+    async def test_full_title_exact_and_opaque_key(self):
+        from request_resolution import find_admin_request
+        st = MemoryStore()
+        await st.add_request("michael", "Michael", 1)
+        await st.add_request("michael jackson", "Michael Jackson", 2)
+        await st.add_request("rq-opaque", "A Very Long Title", 3)
+        self.assertEqual([r["key"] for r in await find_admin_request(st, "michael jackson")], ["michael jackson"])
+        self.assertEqual([r["key"] for r in await find_admin_request(st, "MICHAEL JACKSON")], ["michael jackson"])
+        self.assertEqual([r["key"] for r in await find_admin_request(st, "A Very Long Title")], ["rq-opaque"])
+        self.assertEqual([r["key"] for r in await find_admin_request(st, "rq-opaque")], ["rq-opaque"])
+        self.assertEqual(await find_admin_request(st, "jackson"), [])
+        self.assertTrue((await st.get_request("michael"))["open"])
+
+    async def test_ambiguous_titles_are_not_guessed(self):
+        from request_resolution import find_admin_request
+        st = MemoryStore()
+        await st.add_request("first-id", "Same Title", 1)
+        await st.add_request("second-id", "Same Title", 2)
+        self.assertEqual({r["key"] for r in await find_admin_request(st, "Same Title")}, {"first-id", "second-id"})
+
+
+class LegacyRequestProbeTests(RequestFixture):
+    async def test_verified_reference_closes_only_matching_request(self):
+        from handlers import reconcile_requests_once
+        f = self.film("Michael", 2026)
+        self.file(f, tg_file_id=None, name="Michael.2026.720p.mkv")
+        rec = next(iter(self.ctx.store.files.values()))
+        await self.ctx.store.add_request("a", "Michael Jackson 2026", 1)
+        await self.ctx.store.add_request("b", "Michael Jackson 2026 1080p", 2)
+        message = N(document=N(file_unique_id=rec.uid, file_id="reusable-id"))
+        client=N(get_messages=AsyncMock(return_value=message),send_message=AsyncMock())
+        self.assertEqual(await reconcile_requests_once(self.ctx,client),1)
+        self.assertFalse((await self.ctx.store.get_request("a"))["open"])
+        self.assertTrue((await self.ctx.store.get_request("b"))["open"])
+        self.assertEqual(client.get_messages.await_count,1)
+
+    async def test_unmatched_or_deleted_reference_does_not_close(self):
+        from handlers import reconcile_requests_once
+        f=self.film("Example",2020)
+        self.file(f,tg_file_id=None)
+        await self.ctx.store.add_request("a","Example",1)
+        client=N(get_messages=AsyncMock(return_value=N(document=N(file_unique_id="other",file_id="wrong"))),send_message=AsyncMock())
+        self.assertEqual(await reconcile_requests_once(self.ctx,client),0)
+        self.assertTrue((await self.ctx.store.get_request("a"))["open"])
+        self.assertEqual(await reconcile_requests_once(self.ctx,client),0)
+        self.assertEqual(client.get_messages.await_count,1)
