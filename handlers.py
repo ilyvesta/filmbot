@@ -3744,12 +3744,23 @@ async def on_admin_cmd(ctx: Ctx, client, m) -> None:
             rows.append(nav)
         await say("\n".join(lines), rows=rows)
     elif cmd == "delreq":
-        if not args:
-            await say("Usage: <code>/delreq &lt;key&gt;</code>")
+        from request_resolution import find_admin_request
+        title = " ".join(args).strip()
+        if not title:
+            await say("Usage: <code>/delreq &lt;title or key&gt;</code>")
             return
-        key = args[0]
-        ok = await ctx.store.delete_request(key)
-        await say(f"Request <code>{escape(key)}</code> {'deleted.' if ok else 'not found.'}")
+        matches = await find_admin_request(ctx.store, title)
+        if not matches:
+            await say(f"Request <code>{escape(title)}</code> not found.")
+            return
+        if len(matches) > 1:
+            lines = ["Multiple requests match. Choose the exact request:"]
+            lines.extend(f"• <code>/delreq {escape(r['key'])}</code>" for r in matches)
+            await say("\n".join(lines))
+            return
+        req = matches[0]
+        ok = await ctx.store.delete_request(req["key"])
+        await say(f"Request <code>{escape(req['text'])}</code> {'deleted.' if ok else 'not found.'}")
     elif cmd == "misses":
         rows = await ctx.store.top_misses(15)
         await say("Searches that found nothing:\n" + "\n".join(f"• {escape(k)}  ({n})" for k, n in rows)
@@ -3911,7 +3922,7 @@ async def _alias(ctx: Ctx, text: str, say) -> None:
 # ---------------------------------------------------------------- background job
 async def reconcile_requests_once(ctx, client, *, notice_cap=60, scan_cap=500):
     """Archive verified resolutions first, then deliver notices independently."""
-    from request_resolution import deliver_resolution_notices, notice_buttons, invalid_request
+    from request_resolution import deliver_resolution_notices, notice_buttons, invalid_request, verify_requested_source
     from request_availability import SERIES_HINTS
     from parse import looks_like_series
     if not ctx.ready:
@@ -3921,6 +3932,10 @@ async def reconcile_requests_once(ctx, client, *, notice_cap=60, scan_cap=500):
     if not batch and after is not None:
         batch=await ctx.store.scan_open_requests(None,scan_cap)
     closed=0
+    probe_budget=[12]
+    now=time.monotonic()
+    seen={k:v for k,v in getattr(ctx,"_request_probe_seen",{}).items() if v>now}
+    ctx._request_probe_seen=seen
     for req in batch:
         try:
             text=req["text"]
@@ -3928,6 +3943,8 @@ async def reconcile_requests_once(ctx, client, *, notice_cap=60, scan_cap=500):
                 reason,body,rows="invalid","",[]
             else:
                 decision=await _check_request(ctx,text)
+                if probe_budget[0] and await verify_requested_source(ctx,client,decision,probe_budget,seen):
+                    decision=await _check_request(ctx,text)
                 if decision.state=="available" and len(decision.films)==1:
                     f=decision.films[0]
                     reason="fulfilled"
