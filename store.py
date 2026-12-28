@@ -444,6 +444,42 @@ class MemoryStore:
         d["open"] = False
         return True
 
+    async def scan_open_requests(self, after: str | None = None, limit: int = 100) -> list[dict]:
+        keys = sorted(k for k,d in self.reqs.items() if d["open"] and (after is None or k>after))[:limit]
+        return [{"key":k,"text":self.reqs[k]["t"],"users":list(self.reqs[k]["u"]),
+                 "ts":self.reqs[k].get("ts"),"notified":list(self.reqs[k].get("notified",[]))} for k in keys]
+
+    async def resolve_open_request(self, req, reason, body, buttons):
+        d = self.reqs.get(req["key"])
+        if not d or not d["open"] or d.get("ts") != req.get("ts") or d["t"] != req["text"]:
+            return False
+        d.update(open=False, resolution=reason, notice_pending=bool(body), notice_body=body,
+                 notice_buttons=buttons, notice_failed=[])
+        return True
+
+    async def pending_request_notices(self, limit=500):
+        return [{"key":k,"ts":d.get("ts"),"users":list(d["u"]),
+                 "notified":list(d.get("notified",[])),"failed":list(d.get("notice_failed",[])),
+                 "body":d["notice_body"],"buttons":d["notice_buttons"]}
+                for k,d in self.reqs.items() if not d["open"] and d.get("notice_pending")][:limit]
+
+    async def record_resolution_notice(self, req, uid, failed=False):
+        d = self.reqs.get(req["key"])
+        if not d or d["open"] or d.get("ts") != req.get("ts") or not d.get("notice_pending"):
+            return False
+        done = d.setdefault("notice_failed" if failed else "notified", [])
+        if uid not in done:done.append(uid)
+        return True
+
+    async def finish_resolution_notices(self, req):
+        d = self.reqs.get(req["key"])
+        if not d or d["open"] or d.get("ts") != req.get("ts") or not d.get("notice_pending"):
+            return False
+        if set(d["u"]) <= (set(d.get("notified",[])) | set(d.get("notice_failed",[]))):
+            d["notice_pending"]=False
+            return True
+        return False
+
     async def close_request(self, qkey: str) -> None:
         if qkey in self.reqs:
             self.reqs[qkey]["open"] = False
@@ -1192,6 +1228,41 @@ class MongoStore:
             {"_id": req["key"], "open": True, "ts": req.get("ts"), "t": req["text"],
              "$expr": {"$setIsSubset": ["$u", {"$ifNull": ["$notified", []]}]}},
             {"$set": {"open": False}})
+        return bool(result.modified_count)
+
+    async def scan_open_requests(self, after: str | None = None, limit: int = 100) -> list[dict]:
+        filt={"open":True}
+        if after is not None:filt["_id"]={"$gt":after}
+        cursor=self.db.requests.find(filt,{"t":1,"u":1,"ts":1,"notified":1}).sort("_id",1).limit(limit)
+        return [{"key":d["_id"],"text":d["t"],"users":d["u"],"ts":d.get("ts"),
+                 "notified":d.get("notified",[])} async for d in cursor]
+
+    async def resolve_open_request(self, req, reason, body, buttons):
+        result = await self.db.requests.update_one(
+            {"_id":req["key"],"open":True,"ts":req.get("ts"),"t":req["text"]},
+            {"$set":{"open":False,"resolution":reason,"notice_pending":bool(body),
+                     "notice_body":body,"notice_buttons":buttons,"notice_failed":[]}})
+        return bool(result.modified_count)
+
+    async def pending_request_notices(self, limit=500):
+        cursor = self.db.requests.find({"open":False,"notice_pending":True},
+            {"u":1,"ts":1,"notified":1,"notice_failed":1,"notice_body":1,"notice_buttons":1}).limit(limit)
+        return [{"key":d["_id"],"ts":d.get("ts"),"users":d["u"],
+                 "notified":d.get("notified",[]),"failed":d.get("notice_failed",[]),
+                 "body":d["notice_body"],"buttons":d["notice_buttons"]} async for d in cursor]
+
+    async def record_resolution_notice(self, req, uid, failed=False):
+        result = await self.db.requests.update_one(
+            {"_id":req["key"],"open":False,"ts":req.get("ts"),"notice_pending":True,"u":uid},
+            {"$addToSet":{"notice_failed" if failed else "notified":uid}})
+        return bool(result.matched_count)
+
+    async def finish_resolution_notices(self, req):
+        result = await self.db.requests.update_one(
+            {"_id":req["key"],"open":False,"ts":req.get("ts"),"notice_pending":True,
+             "$expr":{"$setIsSubset":["$u",{"$setUnion":[{"$ifNull":["$notified",[]]},
+                                                       {"$ifNull":["$notice_failed",[]]}]}]}},
+            {"$set":{"notice_pending":False}})
         return bool(result.modified_count)
 
     async def close_request(self, qkey: str) -> None:
