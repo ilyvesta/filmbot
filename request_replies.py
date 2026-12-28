@@ -7,7 +7,7 @@ TEMPLATES=(
  ("Not yet available","This title is not yet available in our catalogue. We'll keep your request open."),
  ("Working on it","We've received your request and are looking into it. Thank you for your patience."),
  ("More details needed","Please provide the correct title and release year, or season and episode number, so we can identify your request."),
- ("Version unavailable","The title is available, but the particular version you requested is not currently indexed."),
+ ("Version unavailable","The film is available, but not in the version you requested."),
  ("Wrong bot","Please search for this title using the appropriate movie or series bot."),
  ("Added successfully","Your requested title has been added. Please search for it again."),
 )

@@ -87,7 +87,7 @@ async def main() -> None:
     client = Client("moviebot", api_id=cfg.api_id, api_hash=cfg.api_hash, bot_token=cfg.bot_token,
                     in_memory=True)
     ctx.auto_queue = asyncio.Queue(maxsize=200)
-    from chromatic_runtime import register as register_chromatic, game_config
+    from chromatic_runtime import register as register_chromatic
     chromatic = register_chromatic(client, ctx)
     handlers.register(client, ctx)
 
@@ -101,21 +101,8 @@ async def main() -> None:
     ctx.bot_id = bot.id
     log.info("started as @%s", ctx.bot_username)
     try:
-        play_cfg=await game_config(ctx)
-        from pyrogram.types import BotCommand
-        await client.set_bot_commands([
-            BotCommand("start", "Home"),
-            BotCommand("discover", "Browse lists"),
-            BotCommand("mylist", "Your watchlist"),
-            BotCommand("donate", "Support the bot"),
-            BotCommand("supporters", "Supporters Wall"),
-            BotCommand("request", "Supporter custom requests"),
-            BotCommand("donationclaim", "My donation claim"),
-            BotCommand("survey", "Community survey"),
-            BotCommand("help", "How it works"),
-            BotCommand("about", "About this bot"),
-            *([BotCommand("play", "Daily film game")] if chromatic and play_cfg["enabled"] and play_cfg["public"] else []),
-        ])
+        from bot_menu import refresh_commands
+        await refresh_commands(client,ctx)
     except Exception:
         log.warning("couldn't set the command menu", exc_info=True)
 

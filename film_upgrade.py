@@ -20,7 +20,7 @@ async def media_callback(ctx, client, cb, uid):
         return
     rec = await ctx.store.get_file(uid)
     if not rec or (rec.ext or '').lower() in SUB_EXTS:
-        await cb.answer('No indexed video is available for inspection.', show_alert=True)
+        await cb.answer('File details are unavailable.', show_alert=True)
         return
     if await missing_channels(ctx, client, cb.from_user.id):
         await cb.answer('Please join the required channels first.', show_alert=True)
@@ -30,7 +30,7 @@ async def media_callback(ctx, client, cb, uid):
     if inspector is None:
         inspector = ctx.media_inspector = MediaInspector()
     if inspector.busy:
-        await cb.answer('Another inspection is running. Please try again shortly.', show_alert=True)
+        await cb.answer('File details are busy. Try again shortly.', show_alert=True)
         return
     await cb.answer('Inspecting media information… up to 120 seconds.')
     _, report, _ = await inspector.inspect(client, cb.from_user.id, rec.ch, rec.mid, rec.name, rec.size)

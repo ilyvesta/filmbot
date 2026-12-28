@@ -67,7 +67,7 @@ class Cards(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any("Share" in b.text or "Missing version" in b.text for row in new for b in row))
         self.assertNotIn("Film ID",rich); self.assertIn("101 min",rich); self.assertIn("&lt;story&gt; &amp;",rich)
         self.assertIn("Film ID",ui.film_screen("Before Sunrise",1995,v,0,False,is_admin=True,fid=FID)[0])
-        self.assertIn("Tap a version to receive it.",rich)
+        self.assertNotIn("Tap a version to receive it.",rich)
     async def test_home_links_and_preferences(self):
         text,rows=ui.home_screen(DEFAULTS,"A",10,"FilmBot")
         buttons=[b for row in rows for b in row]
