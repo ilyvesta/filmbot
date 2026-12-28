@@ -59,8 +59,9 @@ def matching_parts(rec, records):
 
 
 def instructions(part):
+    intro = "This video was split because of Telegram's file size limit."
     if part.style == "raw":
-        return "Keep all matching parts in one folder. Use a file joiner starting with .001; play the joined video. Renaming a part does not join it."
+        return intro + " Download all parts to one folder. In a file-joining app (e.g. 7-Zip on Windows), select part 001 and choose Combine files. Play the resulting video."
     if part.style == "zip":
-        return "Keep all matching .zNN volumes and the matching final .zip in one folder; open the .zip in an archive app and extract. Do not rename."
-    return "Keep all matching archive parts in one folder. Open the first volume in a compatible archive app and extract. Do not rename."
+        return intro + " Download all parts and the final ZIP to one folder. Open the ZIP in a supported archive app and extract the video."
+    return intro + " Download all parts to one folder. Open the first part in an archive app and extract the video."

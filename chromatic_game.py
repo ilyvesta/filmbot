@@ -68,7 +68,7 @@ def score(challenge,uid,index):
     return picked, POINTS if picked==challenge["answer"] else 0
 
 def streak(days, current):
-    """Consecutive correctly answered days, ending today or yesterday."""
+    """Consecutive played days, ending today or yesterday."""
     today=date.fromisoformat(current)
     found=set(days)
     cursor=today if current in found else today-timedelta(days=1)
@@ -85,20 +85,31 @@ def week_start(day):
 def _chunk(name,data):
     return struct.pack(">I",len(data))+name+data+struct.pack(">I",zlib.crc32(name+data)&0xffffffff)
 
+ROUNDS = 3
+
+def round_key(day, number):
+    if number not in range(1, ROUNDS+1):
+        raise ValueError("Invalid round")
+    return day if number == 1 else f"{day}:{number}"
+
+def next_round(attempts):
+    played = {a.get("round", 1) for a in attempts}
+    return next((n for n in range(1, ROUNDS+1) if n not in played), None)
+
+def win_streak(attempts, current):
+    previous = date.fromisoformat(current)
+    total = 0
+    for item in sorted(attempts, key=lambda x:(x["day"],x.get("round",1)),reverse=True):
+        played = date.fromisoformat(item["day"])
+        if (previous-played).days > 1 or not item["points"]:
+            break
+        total += 1
+        previous = played
+    return total
+
 def render_png(colors):
-    """Three chronological strips, not artwork from an existing game. No identity metadata."""
-    width,height=720,282
-    margin,band,gap=12,78,12
-    dark=bytes((18,20,25))
-    rows=[]
-    for y in range(height):
-        relative=y-margin
-        segment=relative//(band+gap)
-        within=relative%(band+gap)
-        if relative<0 or segment>=3 or within>=band:
-            rows.append(b"\x00"+dark*width);continue
-        part=colors[segment*len(colors)//3:(segment+1)*len(colors)//3]
-        pixels=b"".join(bytes.fromhex(part[min(len(part)-1,x*len(part)//(width-margin*2))][1:]) for x in range(width-margin*2))
-        rows.append(b"\x00"+dark*margin+pixels+dark*margin)
+    """A continuous chronological colour strip, without labels or identity metadata."""
+    width,height=960,192
+    pixels=b"".join(bytes.fromhex(colors[min(len(colors)-1,x*len(colors)//width)][1:]) for x in range(width))
     header=struct.pack(">2I5B",width,height,8,2,0,0,0)
-    return b"\x89PNG\r\n\x1a\n"+_chunk(b"IHDR",header)+_chunk(b"IDAT",zlib.compress(b"".join(rows),9))+_chunk(b"IEND",b"")
+    return b"\x89PNG\r\n\x1a\n"+_chunk(b"IHDR",header)+_chunk(b"IDAT",zlib.compress((b"\x00"+pixels)*height,9))+_chunk(b"IEND",b"")

@@ -4,7 +4,7 @@ import zlib
 from unittest.mock import patch, AsyncMock
 from types import SimpleNamespace as N
 from chromatic_api import normalize_barcode, Cinechroma
-from chromatic_game import choose_challenge, ordered_options, score, render_png, streak, week_start
+from chromatic_game import choose_challenge, ordered_options, score, render_png, streak, week_start, round_key, next_round, win_streak
 
 def raw(i):
     return {"imdbId":f"tt{i:07}","tmdbId":i,"title":f"Film {i}","year":2000+i%20,
@@ -54,7 +54,7 @@ class ChromaticTests(unittest.TestCase):
         data=normalize_barcode(raw(1))
         png=render_png(data["colors"])
         self.assertTrue(png.startswith(b"\x89PNG\r\n\x1a\n"))
-        self.assertEqual(struct.unpack(">II",png[16:24]),(720,282))
+        self.assertEqual(struct.unpack(">II",png[16:24]),(960,192))
         self.assertNotIn(b"Film 1",png)
         self.assertLess(len(png),100000)
         self.assertEqual(png,render_png(data["colors"]))
@@ -63,6 +63,15 @@ class ChromaticTests(unittest.TestCase):
         self.assertEqual(streak(["2026-12-26","2026-12-27"],"2026-12-28"),2)
         self.assertEqual(streak(["2026-12-26","2026-12-28"],"2026-12-28"),1)
         self.assertEqual(week_start("2026-12-30"),"2026-12-28")
+
+    def test_rounds_and_streak(self):
+        day="2026-12-28"
+        self.assertEqual(round_key(day,1),day)
+        self.assertEqual(round_key(day,3),day+":3")
+        self.assertEqual(next_round([{"round":1}]),2)
+        self.assertIsNone(next_round([{},{"round":2},{"round":3}]))
+        self.assertEqual(win_streak([{"day":day,"round":1,"points":0},{"day":day,"round":2,"points":100}],day),1)
+        self.assertEqual(win_streak([{"day":day,"points":0}],day),0)
 
     def test_default_disabled(self):
         import chromatic_runtime as rt

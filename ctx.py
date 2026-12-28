@@ -153,6 +153,8 @@ class Ctx:
         self.title_routes = {}
         self.stats = Stats()
         self.seen_day: tuple[str, set[int]] = ("", set())
+        self.private_seen_day = ("",set())
+        self.invite_tasks = set()
         self.search_pending: dict[int, int] = {}
         self.hit_pending = {}
         self.hit_unconfirmed = 0
@@ -329,19 +331,27 @@ class Ctx:
             await self.set_setting("force_sub", None)
         return subs
 
-    async def track_user(self, uid: int) -> None:
-        """Record that this person was active today: at most one database write per person per day."""
-        day = lagos_day()
-        if self.seen_day[0] != day:
-            self.seen_day = (day, set())
-        if uid in self.seen_day[1]:
-            return
-        self.seen_day[1].add(uid)
-        new, first_today = await self.store.touch_user(uid, day)
-        if new:
-            self.stats.add("n")
-        if first_today:
-            self.stats.add("u")
+    async def track_user(self, uid: int, client=None, private=False) -> None:
+        """Track calendar days of use once daily; prompt only in the user's private chat."""
+        day=lagos_day()
+        if self.seen_day[0]!=day:self.seen_day=(day,set())
+        if uid not in self.seen_day[1]:
+            self.seen_day[1].add(uid)
+            try:
+                new,first_today=await self.store.touch_user(uid,day)
+            except Exception:
+                self.seen_day[1].discard(uid)
+                raise
+            if new:self.stats.add("n")
+            if first_today:self.stats.add("u")
+        if private and client is not None:
+            if self.private_seen_day[0]!=day:self.private_seen_day=(day,set())
+            if uid not in self.private_seen_day[1] and len(self.invite_tasks)<128:
+                self.private_seen_day[1].add(uid)
+                from engagement_invites import maybe_invite
+                task=asyncio.create_task(maybe_invite(self,client,uid,day))
+                self.invite_tasks.add(task)
+                task.add_done_callback(self.invite_tasks.discard)
 
     def count_search(self, uid: int) -> None:
         self.stats.add("s")

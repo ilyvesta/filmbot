@@ -1,0 +1,30 @@
+name: FilmBot UX and engagement regression
+on:
+  push:
+    branches: [filtr-ux-activity-20261228]
+  pull_request:
+    paths:
+      - 'chromatic*.py'
+      - 'engagement_invites.py'
+      - 'ctx.py'
+      - 'store.py'
+      - 'handlers.py'
+      - 'ui.py'
+      - 'multipart_release.py'
+      - 'test_*'
+      - 'app.py'
+      - '.github/workflows/filtr-regression.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -v -p 'test_*.py'

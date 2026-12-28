@@ -684,21 +684,21 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
         try:
             companions, ambiguous = matching_parts(rec, await load_variants(ctx, rec.film))
             if ambiguous:
-                multipart_note = "Matching parts are ambiguous; do not mix different uploads."
+                multipart_note = "I couldn’t safely find the other parts. Try another version."
             elif companions:
                 numbers = sorted([part.number] + [n for n, _ in companions])
-                multipart_note = "Indexed parts: " + ", ".join(f"{n:03d}" for n in numbers[:12]) + (", …" if len(numbers)>12 else "") + ". More parts may be required."
+                multipart_note = ""
                 if numbers[0] != 1 or any(b != a+1 for a,b in zip(numbers,numbers[1:])):
-                    multipart_note += " Some parts are missing."
+                    multipart_note = "Some parts appear to be missing. Try another version if the file will not open."
                 bot = getattr(ctx, "bot_username", "")
                 if bot:
                     import re
-                    rows = [[Btn(f"Get matching part {n:03d}", url=f"https://t.me/{bot}?start=f_{r.uid}")] for n,r in companions[:12] if re.fullmatch(r"[A-Za-z0-9_-]{1,62}",r.uid)] + rows
+                    rows = [[Btn(f"Get part {n:03d}", url=f"https://t.me/{bot}?start=f_{r.uid}")] for n,r in companions[:12] if re.fullmatch(r"[A-Za-z0-9_-]{1,62}",r.uid)] + rows
             else:
-                multipart_note = "No other matching part is currently listed. This is not a complete download."
+                multipart_note = "The other parts are not available here right now. Try another version."
         except Exception:
             log.exception("Could not load split file companions")
-            multipart_note = "Check the film's file list for all matching parts."
+            multipart_note = "Check the other versions if you cannot find the remaining parts."
     cap = ui.caption(film.title if film else "File", film.year if film else None, rec, minutes, footer, multipart_note=multipart_note)
     if len(cap) > 1024:
         cap = cap[:1020] + "…"
@@ -1300,7 +1300,7 @@ async def on_text(ctx: Ctx, client, m) -> None:
             bot_user = (me.username if me else ctx.bot_username) or ""
             if bot_user and f"@{bot_user.lower()}" not in text.lower():
                 return
-    await ctx.track_user(uid)
+    await ctx.track_user(uid,client,private=not group)
     if ctx.throttled(uid):
         return
     show = reply_to(m)
@@ -1331,7 +1331,7 @@ async def cmd_start(ctx: Ctx, client, m) -> None:
     if uid in ctx.banned:
         await m.reply_text(ui.BANNED)
         return
-    await ctx.track_user(uid)
+    await ctx.track_user(uid,client,private=True)
     arg = m.command[1] if len(m.command) > 1 else ""
     shared = decode_search(arg)
     if shared:                                           # sent here by the other bot with a search
@@ -1360,6 +1360,7 @@ async def cmd_info(ctx: Ctx, client, m) -> None:
     if not m.from_user or m.from_user.id in ctx.banned:
         return
     cmd, s = m.command[0].lower(), await ctx.settings()
+    await ctx.track_user(m.from_user.id,client,private=m.chat.type==ChatType.PRIVATE and cmd!="survey")
     p_imgs = s.get("page_images") or {}
     img = p_imgs.get(cmd) or p_imgs.get("welcome") or s.get("image")
     show = reply_to(m, photo=img)
@@ -1593,11 +1594,16 @@ async def on_cb(ctx: Ctx, client, cb) -> None:
     if uid in ctx.banned:
         await cb.answer(ui.BANNED, show_alert=True)
         return
-    await ctx.track_user(uid)
+    await ctx.track_user(uid,client,private=bool(cb.message and cb.message.chat.type==ChatType.PRIVATE and not data.startswith(("sv:","invite:","nav:survey"))))
     head, _, arg = data.partition(":")
     msg = cb.message
     if msg is None:
         await cb.answer("This message is no longer available.",show_alert=True)
+        return
+    if head == "invite":
+        if arg=="skip" and msg.chat.type==ChatType.PRIVATE and msg.chat.id==uid:
+            await edit_of(msg)("No problem.",[])
+        await cb.answer()
         return
     if head == "noop":
         await cb.answer()

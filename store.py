@@ -346,8 +346,20 @@ class MemoryStore:
         new = uid not in self.users
         u = self.users.setdefault(uid, {})
         first_today = new or u.get("ls") != day
+        prior = u.get("ls")
+        u["ad"] = sorted(set(u.get("ad", [])) | ({prior} if isinstance(prior,str) else set()) | {day})[:14]
         u["ls"] = day
         return new, first_today
+
+    async def claim_invite(self, uid, kind, day):
+        u=self.users.get(uid,{})
+        if kind=="survey":
+            if len(u.get("ad",[]))<3 or u.get("sv") or u.get("survey_invited"):return False
+        elif kind=="game":
+            if len(u.get("ad",[]))<14 or u.get("game_invited") or u.get("survey_invited")==day:return False
+        else:return False
+        u[kind+"_invited"]=day
+        return True
 
     async def get_user(self, uid: int) -> dict:
         return dict(self.users.get(uid, {}))
@@ -1067,10 +1079,24 @@ class MongoStore:
 
     async def touch_user(self, uid: int, day: str) -> tuple[bool, bool]:
         """(first time we've ever seen them, first time today). One cheap write per person per day."""
-        res = await self.db.users.update_one({"_id": uid}, {"$set": {"ls": day}, "$setOnInsert": {"t": int(time.time())}},
-                                             upsert=True)
-        new = res.upserted_id is not None
-        return new, (new or res.modified_count == 1)
+        from pymongo import ReturnDocument
+        from pymongo.errors import DuplicateKeyError
+        # Keep only 14 verified distinct dates. Seed old accounts from their last recorded use, not account age.
+        previous_day={"$cond":[{"$eq":[{"$type":"$ls"},"string"]},["$ls"],[]]}
+        history={"$slice":[{"$setUnion":[{"$ifNull":["$ad",[]]},previous_day,[day]]},14]}
+        update=[{"$set":{"ls":day,"ad":history,"t":{"$ifNull":["$t",int(time.time())]}}}]
+        try:
+            old=await self.db.users.find_one_and_update({"_id":uid},update,upsert=True,projection={"ls":1},return_document=ReturnDocument.BEFORE)
+        except DuplicateKeyError:
+            old=await self.db.users.find_one_and_update({"_id":uid},update,projection={"ls":1},return_document=ReturnDocument.BEFORE)
+        return old is None, old is None or old.get("ls")!=day
+
+    async def claim_invite(self,uid,kind,day):
+        if kind=="survey":criteria={"ad.2":{"$exists":True},"sv":{"$ne":True},"survey_invited":{"$exists":False}}
+        elif kind=="game":criteria={"ad.13":{"$exists":True},"game_invited":{"$exists":False},"survey_invited":{"$ne":day}}
+        else:return False
+        res=await self.db.users.update_one({"_id":uid,**criteria},{"$set":{kind+"_invited":day}})
+        return bool(res.modified_count)
 
     async def get_user(self, uid: int) -> dict:
         return await self.db.users.find_one({"_id": uid}) or {}
