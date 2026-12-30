@@ -43,6 +43,7 @@ LEADING_PROMOS_SCOPE="leading-promos"
 LEADING_PROMOS_QUERY=r"^\s*@?(?:BM[ ._-]+Links|CVM|Movies)(?:[ ._\-:|]|$)"
 PROMO_FOLLOWUP_SCOPE="promo-followup"
 PROMO_FOLLOWUP_QUERY=r"^\s*@?(?:F[ &._]+T|CT(?:™️?|TM)|Cinema[ ._-]+Company|DVDWO(?:RLD)?|RWD|HCF|AM|CW|CB[ ._-]+Netflix|mal[ ._-]+mm|MS[ ._-]+4U|Cinema[ ._-]+(?:World|villa)|Cinemaa[ ._-]+Company|WorldCinemaToday|All[ ._-]+Movies|AMH|MAPTAP|Ccineclub|DVDWOPW|MASHOBUC|MoviesHub|MOLLYWO|Erotic[ ._-]+MM|PM[ ._-]+All|Rated[ ._-]+X|uteam|Colorkannadi[ ._-]+Moviezz|Mammookka[ ._-]+Media|Mc[ ._-]+Moviez|Mollywood[ ._-]+1|Movie[ ._-]+Blasters1)(?:[ ._\-:|]|$)"
+PROMO_FOLLOWUP_QUERY=f"(?:{PROMO_FOLLOWUP_QUERY}|^\\s*[1-9]\\d{{0,2}}[ ._-])"
 MHJ_PROMO_QUERY=r"^\s*M[ ._-]+HJ(?:[ ._\-:|]|$)"
 PREFIX_SCOPES=(PREFIX_SCOPE,HURT_SCOPE,LEADING_PROMOS_SCOPE,PROMO_FOLLOWUP_SCOPE)
 HURT_SOURCE_IDS=tuple(film_id(normalize(t),y) for t,y in (("Infotainment The Hurt Locker",2008),("GC The Hurt Locker",2008),("Film pok The Hurt Locker",2008),("The Hurt Locker",2009)))
