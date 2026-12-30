@@ -313,3 +313,16 @@ class December28PromoTests(unittest.TestCase):
         a,why=proposed_prefix_move(source("DVDWORLD 1983",2014),file(raw,x="MP4"),{})
         self.assertIsNone(why)
         self.assertEqual(a["target"],film_id("1983",2014))
+
+
+class NumberedIntermediaTests(unittest.TestCase):
+    def test_observed_rank_requires_exact_group_title_and_year(self):
+        from parse import parse_filename
+        raw="189.Annie.Hall.1977.720p,[Intermedia™].mp4"
+        self.assertEqual(parse_filename(raw).title,"Annie Hall")
+        move,reason=proposed_prefix_move(source("189 Annie Hall",1977),file(raw),{})
+        self.assertIsNone(reason)
+        self.assertEqual(move["target"],film_id(normalize("Annie Hall"),1977))
+        self.assertTrue(move["require_existing"])
+        for unknown in ("189.Annie.Hall.1977.720p.mp4","189.Annie.Hall.1980.720p,[Intermedia™].mp4","12.Angry.Men.1957.720p,[Intermedia™].mp4"):
+            self.assertTrue(parse_filename(unknown).title[0].isdigit())
