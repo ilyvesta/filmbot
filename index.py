@@ -329,6 +329,22 @@ class FilmIndex:
             if tier <= 2:
                 return (tier, f.year is None, -f.file_count, -h.score, -(f.year or 0), title, f.id)
             return (tier, False, 0, -h.score, -(f.year or 0), title, f.id)
+        # A generic film search shouldn't return separately indexed archive
+        # volumes or trailer works once a dated exact film exists. Explicit
+        # artifact queries remain searchable, and genuine numbered sequels
+        # (Part II, Part 2, etc.) are not suppressed.
+        if any(h.film.year is not None and core_key(normalize(h.film.title)) == qkey for h in hits):
+            def artifact(h):
+                key = core_key(normalize(h.film.title))
+                if key == qkey or not key.startswith(qkey + " "):
+                    return False
+                tail = key[len(qkey)+1:]
+                return (bool(re.search(r"\b(?:official|new|theatrical) trailer\b", tail) or
+                             re.match(r"^trailer official\b", tail) or
+                             re.fullmatch(r"(?:movie )?trailer(?: (?:hd|uhd|official|\d+))*", tail)) or
+                        (h.film.year is None and h.film.file_count == 1 and
+                         bool(re.fullmatch(r"part\s*\d{2,3}", tail))))
+            hits = [h for h in hits if not artifact(h)]
         hits.sort(key=rank)
         hits = hits[:limit]
         res = SearchResult("choose", hits, qkey, year, year_relaxed, corrected)
