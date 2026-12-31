@@ -16,7 +16,11 @@ on:
         type: choice
         required: true
         default: prominent-promos
-        options: [prominent-promos, prefix-audit, leading-promos, promo-followup, hurt-locker, targeted, aliases, timestamps, promos, all]
+        options: [identity-evidence, prominent-promos, prefix-audit, leading-promos, promo-followup, hurt-locker, targeted, aliases, timestamps, promos, all]
+      sources:
+        description: "Comma-separated exact identity IDs (identity-evidence preview only)"
+        type: string
+        required: false
       token:
         description: "Exact repair plan token (review/apply/resume/discard)"
         type: string
@@ -50,6 +54,7 @@ jobs:
           REPAIR_COMMIT: ${{ github.sha }}
           REPAIR_ACTION: ${{ inputs.action }}
           REPAIR_SCOPE: ${{ inputs.scope }}
+          REPAIR_SOURCES: ${{ inputs.sources }}
           REPAIR_TOKEN: ${{ inputs.token }}
           REPAIR_REQUEST: ${{ inputs.request }}
           REPAIR_PAGE: ${{ inputs.page }}
@@ -57,5 +62,5 @@ jobs:
           if [ "$REPAIR_EVENT" = push ]; then
             python tools/repair_workflow.py --committed-request ops/repair-request.json --commit "$REPAIR_COMMIT"
           else
-            python tools/repair_workflow.py --action "$REPAIR_ACTION" --scope "$REPAIR_SCOPE" --token "$REPAIR_TOKEN" --request "$REPAIR_REQUEST" --page "$REPAIR_PAGE"
+            python tools/repair_workflow.py --action "$REPAIR_ACTION" --scope "$REPAIR_SCOPE" --sources "$REPAIR_SOURCES" --token "$REPAIR_TOKEN" --request "$REPAIR_REQUEST" --page "$REPAIR_PAGE"
           fi

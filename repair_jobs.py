@@ -22,7 +22,7 @@ POLL_SECONDS = 15
 QUEUE_TTL = 600
 STALE_SECONDS = 300
 SCOPES = ("all", "prefix-audit", "hurt-locker", "leading-promos", "promo-followup",
-          "prominent-promos", "aliases", "timestamps", "promos", "targeted")
+          "prominent-promos", "aliases", "timestamps", "promos", "targeted", "identity-evidence")
 ACTIONS = ("preview", "apply", "resume", "discard")
 
 def engine_version():
@@ -35,7 +35,19 @@ def engine_version():
         h.update(name.encode() + b"\0" + (p.read_bytes() if p.exists() else b"missing") + b"\0")
     return h.hexdigest()
 
-def validate(action, scope, token):
+def validate_sources(sources):
+    if not isinstance(sources,(list,tuple)) or not 1<=len(sources)<=500 or any(
+            not isinstance(v,str) or not re.fullmatch(r"[0-9a-f]{10}",v) for v in sources):
+        raise ValueError("Identity evidence requires 1–500 exact source IDs")
+    if len(set(sources))!=len(sources):
+        raise ValueError("Duplicate identity source IDs")
+    return sorted(sources)
+
+def validate(action, scope, token, sources=None):
+    if action == "preview" and scope == "identity-evidence":
+        validate_sources(sources)
+    elif sources is not None and sources != []:
+        raise ValueError("Source IDs are only accepted for identity-evidence preview")
     if action not in ACTIONS:
         raise ValueError("Unknown repair action")
     if action == "preview":
@@ -56,12 +68,12 @@ def plan_summary(plan):
 
 def prepare_call(job, plan):
     action,scope,token = job["action"],job.get("scope",""),job.get("token","")
-    validate(action,scope,token)
+    validate(action,scope,token,job.get("sources"))
     status = (plan or {}).get("status")
     if action == "preview":
         if plan and (status not in ("complete","cancelled") or plan.get("pending")):
             raise ValueError("Existing repair plan; review, resume or explicitly discard it first")
-        return [scope]
+        return [scope,*validate_sources(job.get("sources"))] if scope=="identity-evidence" else [scope]
     if not plan or plan.get("token") != token:
         raise ValueError("Repair token does not match the current plan")
     if action == "apply" and status == "preview" and plan.get("proposed",0)>0 and not plan.get("pending"):

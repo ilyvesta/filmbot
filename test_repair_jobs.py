@@ -18,6 +18,16 @@ class Contract(unittest.TestCase):
             with self.subTest(status=status),self.assertRaises(ValueError):
                 jobs.prepare_call(job,{"status":status,"token":T})
         self.assertEqual(jobs.prepare_call(job,{"status":"complete","token":T}),["prominent-promos"])
+    def test_identity_scope_is_exact_and_bounded(self):
+        ids=["a"*10,"b"*10]
+        self.assertEqual(jobs.prepare_call({"action":"preview","scope":"identity-evidence","sources":ids},None),["identity-evidence",*ids])
+        for bad in ([],["a"*10]*2,[".*"],"a"*10,["abc"]):
+            with self.assertRaises(ValueError):
+                jobs.validate("preview","identity-evidence","",bad)
+        with self.assertRaises(ValueError):
+            jobs.validate("preview","all","",ids)
+        with self.assertRaises(ValueError):
+            jobs.validate("apply","identity-evidence",T,ids)
     def test_approval_is_token_and_state_bound(self):
         p={"token":T,"status":"preview","proposed":2,"pending":False}
         job={"action":"apply","token":T}
@@ -50,7 +60,9 @@ class CommittedRequest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/"request.json"
             p.write_text('{"action":"preview","scope":"prominent-promos"}')
-            self.assertEqual(committed_request(p,"a"*40),("preview","prominent-promos","","a"*32))
+            self.assertEqual(committed_request(p,"a"*40),("preview","prominent-promos","","a"*32,[]))
+            p.write_text('{"action":"preview","scope":"identity-evidence","sources":["aaaaaaaaaa"]}')
+            self.assertEqual(committed_request(p,"a"*40),("preview","identity-evidence","","a"*32,["aaaaaaaaaa"]))
             for raw in ('{"action":"apply"}','{"action":"shell"}','{"action":"preview","scope":"all","command":"x"}'):
                 p.write_text(raw)
                 with self.assertRaises(ValueError):

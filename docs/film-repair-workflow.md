@@ -45,3 +45,19 @@ commands or direct data updates. Each Git commit can submit at most once, even
 if the Actions run is rerun. If the job was rejected or expired, inspect state
 and commit a new request (a whitespace change is sufficient); do not replay an
 old approval blindly. The existing manual dispatch path remains available.
+
+### Selected yearless identities
+
+The `identity-evidence` preview accepts 1–500 unique, exact ten-character
+lowercase hexadecimal film IDs in the `sources` array (or comma-separated
+manual workflow input). It examines only those identities. An unlocked
+yearless video must have an explicitly dated filename matching its title,
+no conflicting caption, and an existing unlocked dated destination with
+independent matching video evidence. Undated, archive and ambiguous files
+are held. Exact preview approval, source digests, and write-time checks
+remain mandatory. No title or year inference from popularity.
+
+Example committed request:
+```json
+{"action":"preview","scope":"identity-evidence","sources":["aaaaaaaaaa"]}
+```

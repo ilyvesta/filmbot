@@ -745,6 +745,14 @@ def _parse(raw: str, name: str, rules=None) -> Parsed:
     m = _EXT.search(name)
     if m and m.group(1).lower() in _STRIP_EXTS:
         ext, name = m.group(1).upper(), name[:m.start()]
+    # Observed explicit release-year labels; not generic bracket/handle stripping.
+    name = re.sub(r"(?i)\(\s*movie[ ._-]+((?:19|20)\d{2})\s*\)",
+                  lambda m: "(" + m[1] + ")" if _valid_year(m[1]) else m[0], name)
+    name = re.sub(r"(?i)(?<=\w)[ ._-]+@YTSmovies[ ._-]+((?:19|20)\d{2})$",
+                  lambda m: " (" + m[1] + ")" if _valid_year(m[1]) else m[0], name)
+    # A missing closing bracket before explicit language + quality metadata.
+    name = re.sub(r"(?i)\(\s*((?:19|20)\d{2})(?=\s+\[(?:Tamil|Telugu|Malayalam|Hindi|Kannada|English)(?:[+ /_-]+(?:Tamil|Telugu|Malayalam|Hindi|Kannada|English))*\]\s+\d{3,4}p\b)",
+                  lambda m: "(" + m[1] + ")" if _valid_year(m[1]) else m[0], name)
     # Preserve a split release-group spelling only in a technical suffix.
     group_match = _RARBG_SUFFIX.search(name)
     if group_match and _RELEASE_CUE.search(name[:group_match.start()]):
