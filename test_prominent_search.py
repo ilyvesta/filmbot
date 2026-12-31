@@ -14,6 +14,13 @@ class ProminentSearch(unittest.TestCase):
         ix.add_film("The Dark Knight Rises",2012,file_count=200,hits=10000)
         self.assertEqual(ix.search("The Dark Knight").hits[0].film.id,correct.id)
         self.assertEqual(ix.search("Dark Knight 2008").hits[0].film.id,correct.id)
+    def test_orphan_part_does_not_displace_real_related_film(self):
+        ix=FilmIndex()
+        ix.add_film("Interstellar",2014,file_count=144)
+        ix.add_film("Interstellar part15",None,file_count=1,hits=10000)
+        ix.add_film("Interstellar Wars",2016,file_count=3)
+        self.assertEqual(ix.search("Interstellar").hits[1].film.title,"Interstellar Wars")
+        self.assertEqual(ix.search("Interstellar part15").hits[0].film.title,"Interstellar part15")
     def test_sequel_and_remake_still_searchable(self):
         ix=FilmIndex()
         for t,y in [("The Godfather",1972),("The Godfather Part II",1974),("The Godfather",1991)]:

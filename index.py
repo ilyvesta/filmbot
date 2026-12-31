@@ -319,8 +319,10 @@ class FilmIndex:
                 tier = 2
             elif h.match == "exact":
                 tier = 3
-            elif (re.search(r"\b(?:official trailer|trailer|part\s*0[1-9]\d?)$", key)
-                  and key.startswith(qkey + " ")):
+            elif (key.startswith(qkey + " ") and (
+                    re.search(r"\b(?:official trailer|trailer)$", key) or
+                    (f.year is None and f.file_count <= 1 and
+                     re.search(r"\bpart\s*\d{2,3}$", key)))):
                 tier = 5
             else:
                 tier = 4
