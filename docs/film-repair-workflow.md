@@ -32,3 +32,14 @@ resume using the journal's token. Do not release an active or uncertain process.
 
 A deployed engine must match the workflow's fingerprint; a parser upgrade still
 requires deployment, but repeated repairs with the same engine do not.
+
+## Repository-triggered operation
+
+A commit to main that changes only `ops/repair-request.json` triggers the same
+workflow. Example: `{"action":"preview","scope":"prominent-promos"}`.
+After reviewing the result, use `{"action":"apply","token":"<exact preview token>"}`.
+The request file accepts only action, scope, and token; no credentials, arbitrary
+commands or direct data updates. Each Git commit can submit at most once, even
+if the Actions run is rerun. If the job was rejected or expired, inspect state
+and commit a new request (a whitespace change is sufficient); do not replay an
+old approval blindly. The existing manual dispatch path remains available.

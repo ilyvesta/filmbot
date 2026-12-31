@@ -1,4 +1,6 @@
 import asyncio
+import tempfile
+from pathlib import Path
 import time
 import unittest
 from types import SimpleNamespace
@@ -41,6 +43,18 @@ class Contract(unittest.TestCase):
     def test_engine_version_is_stable(self):
         self.assertEqual(jobs.engine_version(),jobs.engine_version())
         self.assertEqual(len(jobs.engine_version()),64)
+
+class CommittedRequest(unittest.TestCase):
+    def test_only_approved_fields_and_actions(self):
+        from tools.repair_workflow import committed_request
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/"request.json"
+            p.write_text('{"action":"preview","scope":"prominent-promos"}')
+            self.assertEqual(committed_request(p,"a"*40),("preview","prominent-promos","","a"*32))
+            for raw in ('{"action":"apply"}','{"action":"shell"}','{"action":"preview","scope":"all","command":"x"}'):
+                p.write_text(raw)
+                with self.assertRaises(ValueError):
+                    committed_request(p,"a"*40)
 
 class Execution(unittest.IsolatedAsyncioTestCase):
     def setup_job(self,engine=None,claimed=True):

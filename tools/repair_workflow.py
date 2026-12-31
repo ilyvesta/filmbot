@@ -40,11 +40,19 @@ def review(db,token,page):
             "targets":[{"title":t,"year":y,"files":n} for (t,y),n in targets.items()]})
     return {"plan":plan_summary(plan),"page":page,"groups":rows}
 
-def submit(db,action,scope,token,now=None):
+def submit(db,action,scope,token,now=None,request_id=None):
     from pymongo.errors import DuplicateKeyError
     validate(action,scope,token)
     now=int(time.time()) if now is None else now
-    request=uuid.uuid4().hex
+    request=request_id or uuid.uuid4().hex
+    if not REQUEST.fullmatch(request):
+        raise ValueError("Invalid request ID")
+    if request_id:
+        # A push-triggered job must never be re-executed on an Actions rerun.
+        try:
+            db.settings.insert_one({"_id":"film-repair-dispatch:"+request,"created":now})
+        except DuplicateKeyError:
+            raise ValueError("This committed repair request was already submitted; use status or a new request") from None
     doc={"_id":MAILBOX,"request":request,"action":action,"scope":scope,"token":token,
         "engine":engine_version(),"status":"queued","created":now,"expires":now+QUEUE_TTL}
     # One slot. A queued job past its deadline was never claimed; a running
@@ -76,15 +84,41 @@ def control(db,action,request,now=None):
     if not result.matched_count:
         raise ValueError("Request not in the required state (release requires a stale heartbeat)")
 
+def committed_request(path,commit):
+    if not isinstance(commit,str) or len(commit)!=40 or any(c not in "0123456789abcdef" for c in commit):
+        raise ValueError("A committed request needs its exact Git commit SHA")
+    raw=Path(path).read_bytes()
+    if len(raw)>2048:
+        raise ValueError("Committed request is too large")
+    obj=json.loads(raw)
+    if not isinstance(obj,dict) or set(obj)-{"action","scope","token"}:
+        raise ValueError("Invalid committed request fields")
+    action=obj.get("action")
+    scope=obj.get("scope","all")
+    token=obj.get("token","")
+    if not all(isinstance(v,str) for v in (action,scope,token)):
+        raise ValueError("Invalid committed request values")
+    validate(action,scope,token)
+    return action,scope,token,commit[:32]
+
 def main():
     from pymongo import MongoClient
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--action",required=True,choices=(*ACTIONS,"status","review","stop","release-stale"))
+    p.add_argument("--action",choices=(*ACTIONS,"status","review","stop","release-stale"))
     p.add_argument("--scope",default="all",choices=SCOPES)
     p.add_argument("--token",default="")
     p.add_argument("--request",default="")
     p.add_argument("--page",type=int,default=1)
+    p.add_argument("--committed-request")
+    p.add_argument("--commit")
     args=p.parse_args()
+    request_id=None
+    if args.committed_request:
+        if args.action:
+            raise ValueError("Specify either a committed request or a manual action")
+        args.action,args.scope,args.token,request_id=committed_request(args.committed_request,args.commit)
+    elif not args.action:
+        raise ValueError("A repair action is required")
     uri=os.environ.get("FILM_MONGO_URI")
     name=os.environ.get("FILM_DB")
     if not uri or not name:
@@ -98,7 +132,7 @@ def main():
         if args.action in ("stop","release-stale"):
             control(db,args.action,args.request)
             print(json.dumps(view(db),indent=2));return 0
-        request=submit(db,args.action,args.scope,args.token)
+        request=submit(db,args.action,args.scope,args.token,request_id=request_id)
         print("Repair request:",request,flush=True)
         deadline=time.monotonic()+720
         last=None

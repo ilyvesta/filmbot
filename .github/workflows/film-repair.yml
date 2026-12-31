@@ -1,5 +1,8 @@
 name: Film catalogue repair
 on:
+  push:
+    branches: [main]
+    paths: ['ops/repair-request.json']
   workflow_dispatch:
     inputs:
       action:
@@ -43,9 +46,16 @@ jobs:
         env:
           FILM_MONGO_URI: ${{ secrets.FILM_MONGO_URI }}
           FILM_DB: ${{ secrets.FILM_DB }}
+          REPAIR_EVENT: ${{ github.event_name }}
+          REPAIR_COMMIT: ${{ github.sha }}
           REPAIR_ACTION: ${{ inputs.action }}
           REPAIR_SCOPE: ${{ inputs.scope }}
           REPAIR_TOKEN: ${{ inputs.token }}
           REPAIR_REQUEST: ${{ inputs.request }}
           REPAIR_PAGE: ${{ inputs.page }}
-        run: python tools/repair_workflow.py --action "$REPAIR_ACTION" --scope "$REPAIR_SCOPE" --token "$REPAIR_TOKEN" --request "$REPAIR_REQUEST" --page "$REPAIR_PAGE"
+        run: |
+          if [ "$REPAIR_EVENT" = push ]; then
+            python tools/repair_workflow.py --committed-request ops/repair-request.json --commit "$REPAIR_COMMIT"
+          else
+            python tools/repair_workflow.py --action "$REPAIR_ACTION" --scope "$REPAIR_SCOPE" --token "$REPAIR_TOKEN" --request "$REPAIR_REQUEST" --page "$REPAIR_PAGE"
+          fi
