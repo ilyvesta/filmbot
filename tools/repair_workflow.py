@@ -120,9 +120,9 @@ def main():
     elif not args.action:
         raise ValueError("A repair action is required")
     uri=os.environ.get("FILM_MONGO_URI")
-    name=os.environ.get("FILM_DB")
-    if not uri or not name:
-        raise ValueError("FILM_MONGO_URI and FILM_DB secrets are required")
+    name=os.environ.get("FILM_DB") or "moviebot"
+    if not uri:
+        raise ValueError("FILM_MONGO_URI secret is required")
     with MongoClient(uri,serverSelectionTimeoutMS=20000) as client:
         db=client[name]
         if args.action=="status":

@@ -1,8 +1,9 @@
 # Film catalogue repair workflow
 
 One-time setup: deploy FilmBot from main with the mailbox worker. Existing
-`FILM_MONGO_URI` and `FILM_DB` repository secrets must permit reading and writing
-the database's `settings` collection. No new Telegram credentials or public
+`FILM_MONGO_URI` repository secret must permit reading and writing the
+database's `settings` collection. `FILM_DB` is optional and defaults to
+`moviebot`, as in the existing audits. No new Telegram credentials or public
 HTTP endpoint are needed. Finish any interrupted repair before upgrading the
 parser/repair engine; an old policy fingerprint cannot authorize a new engine.
 
