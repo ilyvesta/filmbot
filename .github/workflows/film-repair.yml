@@ -44,7 +44,7 @@ jobs:
       - run: pip install 'pymongo>=4.13,<5'
       - name: Submit or inspect repair in live FilmBot
         env:
-          FILM_MONGO_URI: ${{ secrets.FILM_MONGO_URI }}
+          FILM_REPAIR_MONGO_URI: ${{ secrets.FILM_REPAIR_MONGO_URI }}
           FILM_DB: ${{ secrets.FILM_DB }}
           REPAIR_EVENT: ${{ github.event_name }}
           REPAIR_COMMIT: ${{ github.sha }}

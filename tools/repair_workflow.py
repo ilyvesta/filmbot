@@ -119,10 +119,10 @@ def main():
         args.action,args.scope,args.token,request_id=committed_request(args.committed_request,args.commit)
     elif not args.action:
         raise ValueError("A repair action is required")
-    uri=os.environ.get("FILM_MONGO_URI")
+    uri=os.environ.get("FILM_REPAIR_MONGO_URI")
     name=os.environ.get("FILM_DB") or "moviebot"
     if not uri:
-        raise ValueError("FILM_MONGO_URI secret is required")
+        raise ValueError("FILM_REPAIR_MONGO_URI secret is required")
     with MongoClient(uri,serverSelectionTimeoutMS=20000) as client:
         db=client[name]
         if args.action=="status":
@@ -163,5 +163,5 @@ if __name__=="__main__":
         raise SystemExit(1)
     except Exception as e:
         # Avoid logging a connection URI or credentials from a driver error.
-        print("Workflow error:",type(e).__name__,file=sys.stderr)
+        print("Workflow error:",type(e).__name__, "code:",getattr(e,"code",None),file=sys.stderr)
         raise SystemExit(1)
