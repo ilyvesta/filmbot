@@ -3028,7 +3028,10 @@ async def _rebuild_search_index(ctx: Ctx) -> None:
             batch = []
     if batch:
         await asyncio.to_thread(fresh.add_films, batch)
+    from catalogue_visibility import load_rules
+    fresh.set_visibility_rules(load_rules(), lambda: ctx.title_locks)
     ctx.index = fresh
+    ctx.store.public_hidden_ids = fresh.hidden_ids
 
 
 async def _reparse_cmd(ctx: Ctx, client, m, args: list[str], say) -> None:

@@ -521,7 +521,7 @@ class MemoryStore:
         out.sort(key=lambda x: (-x["ts"], x["fid"]))
         return out[:limit]
 
-    async def get_films_by_ids(self, fids: list[str]) -> dict[str, dict]:
+    async def get_films_by_ids(self, fids: list[str], *, include_hidden=False) -> dict[str, dict]:
         out: dict[str, dict] = {}
         for fid in fids:
             d = self.films.get(fid)
@@ -1092,13 +1092,16 @@ class MongoStore:
 
     async def top_films(self, days: int = 7, limit: int = 30) -> list[tuple[str, int]]:
         since = (date.today() - timedelta(days=days)).isoformat()
-        cur = await self.db.daily.aggregate([{"$match": {"d": {"$gte": since}}},
+        cur = await self.db.daily.aggregate([{"$match": {"d": {"$gte": since}, "f": {"$nin": self._hidden_ids()}}},
                                              {"$group": {"_id": "$f", "n": {"$sum": "$n"}}},
                                              {"$sort": {"n": -1}}, {"$limit": limit}])
         return [(d["_id"], d["n"]) async for d in cur]
 
+    def _hidden_ids(self):
+        return getattr(self, "public_hidden_ids", lambda: [])()
+
     async def recent_films(self, limit: int = 30) -> list[str]:
-        return [d["_id"] async for d in self.db.films.find({"ts": {"$exists": True}}, {"_id": 1})
+        return [d["_id"] async for d in self.db.films.find({"ts": {"$exists": True}, "_id": {"$nin": self._hidden_ids()}}, {"_id": 1})
                 .sort("ts", -1).limit(limit)]
 
     async def prune_daily(self, keep_days: int = 30) -> None:
@@ -1288,6 +1291,7 @@ class MongoStore:
 
     async def digest_candidates(self, since_ts: float, until_ts: float, min_year: int = 2026) -> list[dict]:
         cur = self.db.films.find({
+            "_id": {"$nin": self._hidden_ids()},
             "y": {"$gte": int(min_year)},
             "ts": {"$gt": float(since_ts), "$lte": float(until_ts)},
             "n": {"$gt": 0},
@@ -1297,6 +1301,7 @@ class MongoStore:
 
     async def digest_window_films(self, since_ts: float, until_ts: float, limit: int = 500) -> list[dict]:
         cur = self.db.films.find({
+            "_id": {"$nin": self._hidden_ids()},
             "ts": {"$gt": float(since_ts), "$lte": float(until_ts)},
             "n": {"$gt": 0},
         }).sort("ts", -1).limit(int(limit))
@@ -1304,11 +1309,13 @@ class MongoStore:
                  "year": int(d["y"]) if d.get("y") is not None else None,
                  "ts": float(d.get("ts") or 0), "aliases": list(d.get("a", []))} async for d in cur]
 
-    async def get_films_by_ids(self, fids: list[str]) -> dict[str, dict]:
+    async def get_films_by_ids(self, fids: list[str], *, include_hidden=False) -> dict[str, dict]:
         ids = list(dict.fromkeys(str(x) for x in fids if x))
         if not ids:
             return {}
         out: dict[str, dict] = {}
+        hidden = set() if include_hidden else set(self._hidden_ids())
+        ids = [fid for fid in ids if fid not in hidden]
         for i in range(0, len(ids), 500):
             cur = self.db.films.find({"_id": {"$in": ids[i:i + 500]}, "n": {"$gt": 0}})
             async for d in cur:

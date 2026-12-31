@@ -1,0 +1,30 @@
+import unittest
+from index import FilmIndex
+from catalogue_visibility import load_rules
+
+class CatalogueVisibility(unittest.TestCase):
+    def test_reviewed_manifest_and_reversible_visibility(self):
+        ix=FilmIndex(); rules=load_rules()
+        r=next(v for v in rules.values() if v['title']=='Interstellar' and v['year'] is None)
+        ix.add_films([(r['title'],r['year'],7,0,(),r['source']),
+                      (r['target_title'],r['target_year'],161,0,(),r['target'])])
+        legitimate=ix.add_film('Interstellar',2010,file_count=3)
+        ix.set_visibility_rules(rules)
+        self.assertEqual(ix.hidden_ids(),[r['source']])
+        self.assertIsNone(ix.get(r['source']))
+        self.assertEqual({h.film.id for h in ix.search('Interstellar').hits},{legitimate.id,r['target']})
+        self.assertNotIn(r['source'],[f.id for f in ix.exact_titles('Interstellar')])
+        ix.add_films([(r['title'],r['year'],1,0,(),r['source'])])
+        self.assertTrue(ix.is_suppressed(r['source']))
+        ix.refresh_film(r['target'],r['target_title'],r['target_year'],2,0,())
+        self.assertFalse(ix.is_suppressed(r['source']))
+        self.assertIsNotNone(ix.get(r['source']))
+        ix.refresh_film(r['target'],r['target_title'],r['target_year'],161,0,())
+        ix.refresh_film(r['source'],'Reclassified film',2020,3,0,())
+        self.assertFalse(ix.is_suppressed(r['source']))
+    def test_manifest_has_no_hidden_targets(self):
+        rules=load_rules()
+        self.assertGreaterEqual(len(rules),80)
+        self.assertTrue(all(r['target'] not in rules for r in rules.values()))
+
+if __name__=='__main__':unittest.main()

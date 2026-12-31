@@ -1,0 +1,785 @@
+[
+  {
+    "source": "d0e73f5dc1",
+    "title": "Interstellar",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "yearless duplicate"
+  },
+  {
+    "source": "b224fb310c",
+    "title": "Interstellar339",
+    "year": 2014,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "f460ab35ef",
+    "title": "Interstellar Movie Official Trailer 135",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "trailer"
+  },
+  {
+    "source": "e477234964",
+    "title": "Interstellar Trailer Official Warner Bros UK",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "trailer"
+  },
+  {
+    "source": "c4c1a1b9c5",
+    "title": "Interstellar Parte 2",
+    "year": 2014,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "2c0ab3912a",
+    "title": "Interstellar Parte 1",
+    "year": 2014,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "658cb1fd3e",
+    "title": "Interstellar part06",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "203ba9fe9f",
+    "title": "Interstellar part07",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "517742e28e",
+    "title": "Interstellar part02",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "dac111bd3c",
+    "title": "Interstellar part03",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "7a2c03da7b",
+    "title": "Interstellar part04",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "34336505e3",
+    "title": "Interstellar part09",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "b9f876d171",
+    "title": "Interstellar part12",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "2079032cd6",
+    "title": "Interstellar part14",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "b0ca309c7c",
+    "title": "Interstellar part15",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "e7adfeccf8",
+    "title": "Interstellar part17",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "903638ad23",
+    "title": "Interstellar part19",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "0aa6ddfa5f",
+    "title": "Interstellar part01",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "e5737847ca",
+    "title": "Interstellar part05",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "65822d456d",
+    "title": "Interstellar part08",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "9de4a86919",
+    "title": "Interstellar part10",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "04f65f9ac7",
+    "title": "Interstellar part11",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "a391ea664d",
+    "title": "Interstellar part13",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "3cf24bcf38",
+    "title": "Interstellar part16",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "d55aea4d66",
+    "title": "Interstellar part18",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "0978707842",
+    "title": "Interstellar part20",
+    "year": null,
+    "target": "75961a0440",
+    "target_title": "Interstellar",
+    "target_year": 2014,
+    "reason": "split artifact"
+  },
+  {
+    "source": "77ec04e29f",
+    "title": "Saving Private Ryan",
+    "year": null,
+    "target": "2bc4e6f7f4",
+    "target_title": "Saving Private Ryan",
+    "target_year": 1998,
+    "reason": "yearless duplicate"
+  },
+  {
+    "source": "21cc3ca992",
+    "title": "Saving Private Ryan 1998,",
+    "year": null,
+    "target": "2bc4e6f7f4",
+    "target_title": "Saving Private Ryan",
+    "target_year": 1998,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "e67d71ea9f",
+    "title": "Saving Private Ryan Full",
+    "year": null,
+    "target": "2bc4e6f7f4",
+    "target_title": "Saving Private Ryan",
+    "target_year": 1998,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "1589d9ca43",
+    "title": "HEVCHubX Saving Private Ryan",
+    "year": 1998,
+    "target": "2bc4e6f7f4",
+    "target_title": "Saving Private Ryan",
+    "target_year": 1998,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "6aca02bc96",
+    "title": "Saving Private Ryan M",
+    "year": null,
+    "target": "2bc4e6f7f4",
+    "target_title": "Saving Private Ryan",
+    "target_year": 1998,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "290f1cef0b",
+    "title": "Saving Private Ryan Trailer 135",
+    "year": null,
+    "target": "2bc4e6f7f4",
+    "target_title": "Saving Private Ryan",
+    "target_year": 1998,
+    "reason": "trailer"
+  },
+  {
+    "source": "101120f113",
+    "title": "The Social Network",
+    "year": null,
+    "target": "bf5d73db3d",
+    "target_title": "The Social Network",
+    "target_year": 2010,
+    "reason": "yearless duplicate"
+  },
+  {
+    "source": "370525f5b4",
+    "title": "GC The Social Network",
+    "year": 2010,
+    "target": "bf5d73db3d",
+    "target_title": "The Social Network",
+    "target_year": 2010,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "c86751aa21",
+    "title": "The social network E",
+    "year": null,
+    "target": "bf5d73db3d",
+    "target_title": "The Social Network",
+    "target_year": 2010,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "774dc91c86",
+    "title": "THE SOCIAL NETWORK Official Trailer",
+    "year": null,
+    "target": "bf5d73db3d",
+    "target_title": "The Social Network",
+    "target_year": 2010,
+    "reason": "trailer"
+  },
+  {
+    "source": "c2302a25da",
+    "title": "The Godfather",
+    "year": null,
+    "target": "9d30c2ec6f",
+    "target_title": "The Godfather",
+    "target_year": 1972,
+    "reason": "yearless duplicate"
+  },
+  {
+    "source": "53b3ebd32d",
+    "title": "The Godfather Part I",
+    "year": 1972,
+    "target": "9d30c2ec6f",
+    "target_title": "The Godfather",
+    "target_year": 1972,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "157e4e7a1b",
+    "title": "The Godfather Part 1",
+    "year": 1972,
+    "target": "9d30c2ec6f",
+    "target_title": "The Godfather",
+    "target_year": 1972,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "2a63bfa24e",
+    "title": "The Godfather 1",
+    "year": 1972,
+    "target": "9d30c2ec6f",
+    "target_title": "The Godfather",
+    "target_year": 1972,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "e1a6157df4",
+    "title": "The Godfather 1",
+    "year": null,
+    "target": "9d30c2ec6f",
+    "target_title": "The Godfather",
+    "target_year": 1972,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "da8fefd628",
+    "title": "The Godfather Trailer",
+    "year": 1972,
+    "target": "9d30c2ec6f",
+    "target_title": "The Godfather",
+    "target_year": 1972,
+    "reason": "trailer"
+  },
+  {
+    "source": "85650f2a74",
+    "title": "The Godfather Part II",
+    "year": null,
+    "target": "b75f8ec24e",
+    "target_title": "The Godfather Part II",
+    "target_year": 1974,
+    "reason": "yearless duplicate"
+  },
+  {
+    "source": "10a9d0fe7a",
+    "title": "The Godfather : Part 2",
+    "year": 1974,
+    "target": "b75f8ec24e",
+    "target_title": "The Godfather Part II",
+    "target_year": 1974,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "acebdc7d59",
+    "title": "The Godfather 2",
+    "year": 1974,
+    "target": "b75f8ec24e",
+    "target_title": "The Godfather Part II",
+    "target_year": 1974,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "0d2dde8582",
+    "title": "The Godfather2",
+    "year": 1974,
+    "target": "b75f8ec24e",
+    "target_title": "The Godfather Part II",
+    "target_year": 1974,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "d428ed3c1a",
+    "title": "cw links The Godfather II",
+    "year": 1974,
+    "target": "b75f8ec24e",
+    "target_title": "The Godfather Part II",
+    "target_year": 1974,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "7bbd7247dd",
+    "title": "cinema petty The Godfather Part 2",
+    "year": 1974,
+    "target": "b75f8ec24e",
+    "target_title": "The Godfather Part II",
+    "target_year": 1974,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "0c7ff263f1",
+    "title": "The Godfather 2 Wide Re Release Trailer ONE NIGHT ONLY 137",
+    "year": null,
+    "target": "b75f8ec24e",
+    "target_title": "The Godfather Part II",
+    "target_year": 1974,
+    "reason": "trailer"
+  },
+  {
+    "source": "ede4aeafef",
+    "title": "The Godfather 2 Arun George",
+    "year": null,
+    "target": "b75f8ec24e",
+    "target_title": "The Godfather Part II",
+    "target_year": 1974,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "41851a6697",
+    "title": "The Godfather 3",
+    "year": 1990,
+    "target": "bb6d7e2ae0",
+    "target_title": "The Godfather Part III",
+    "target_year": 1990,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "981db933b3",
+    "title": "The Godfather3",
+    "year": 1990,
+    "target": "bb6d7e2ae0",
+    "target_title": "The Godfather Part III",
+    "target_year": 1990,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "369889510e",
+    "title": "cw links The Godfather III",
+    "year": 1990,
+    "target": "bb6d7e2ae0",
+    "target_title": "The Godfather Part III",
+    "target_year": 1990,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "f2cf4fa97c",
+    "title": "cinema petty The Godfather Part 3",
+    "year": 1990,
+    "target": "bb6d7e2ae0",
+    "target_title": "The Godfather Part III",
+    "target_year": 1990,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "e36dc093c8",
+    "title": "The Godfather Part III Trailer",
+    "year": null,
+    "target": "bb6d7e2ae0",
+    "target_title": "The Godfather Part III",
+    "target_year": 1990,
+    "reason": "trailer"
+  },
+  {
+    "source": "783ef2fc7b",
+    "title": "4 The Dark Knight",
+    "year": 2008,
+    "target": "55d61773bb",
+    "target_title": "The Dark Knight",
+    "target_year": 2008,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "f3c0d60222",
+    "title": "Batman : the dark Knight",
+    "year": 2008,
+    "target": "55d61773bb",
+    "target_title": "The Dark Knight",
+    "target_year": 2008,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "164714ec8d",
+    "title": "The Dark Knight 2008720p",
+    "year": null,
+    "target": "55d61773bb",
+    "target_title": "The Dark Knight",
+    "target_year": 2008,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "d5af2a2aea",
+    "title": "The Dark Knight",
+    "year": null,
+    "target": "55d61773bb",
+    "target_title": "The Dark Knight",
+    "target_year": 2008,
+    "reason": "yearless duplicate"
+  },
+  {
+    "source": "840e4bf326",
+    "title": "Batman The Dark Knight",
+    "year": null,
+    "target": "55d61773bb",
+    "target_title": "The Dark Knight",
+    "target_year": 2008,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "cb77889b1c",
+    "title": "6 The Dark Knight",
+    "year": 2008,
+    "target": "55d61773bb",
+    "target_title": "The Dark Knight",
+    "target_year": 2008,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "22c7b479e9",
+    "title": "Linkz The Dark Knight 2008Tamil",
+    "year": null,
+    "target": "55d61773bb",
+    "target_title": "The Dark Knight",
+    "target_year": 2008,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "b415729e4c",
+    "title": "Movie collectionx The Dark Knight",
+    "year": 2008,
+    "target": "55d61773bb",
+    "target_title": "The Dark Knight",
+    "target_year": 2008,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "25a3bdb159",
+    "title": "telugupalaka ht The Dark Knight",
+    "year": 2008,
+    "target": "55d61773bb",
+    "target_title": "The Dark Knight",
+    "target_year": 2008,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "c5816e0283",
+    "title": "5 The Dark Knight Rises",
+    "year": 2012,
+    "target": "3842d1f3e3",
+    "target_title": "The Dark Knight Rises",
+    "target_year": 2012,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "f17d0327ca",
+    "title": "The Dark Knight Rises",
+    "year": null,
+    "target": "3842d1f3e3",
+    "target_title": "The Dark Knight Rises",
+    "target_year": 2012,
+    "reason": "yearless duplicate"
+  },
+  {
+    "source": "84ec1000af",
+    "title": "Batman: the dark Knight rises",
+    "year": 2012,
+    "target": "3842d1f3e3",
+    "target_title": "The Dark Knight Rises",
+    "target_year": 2012,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "f8e848acb6",
+    "title": "The Dark Knight Rises Official M",
+    "year": null,
+    "target": "3842d1f3e3",
+    "target_title": "The Dark Knight Rises",
+    "target_year": 2012,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "adee31615d",
+    "title": "1573112311 61 The Dark Knight Rises",
+    "year": null,
+    "target": "3842d1f3e3",
+    "target_title": "The Dark Knight Rises",
+    "target_year": 2012,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "364468ab37",
+    "title": "SKS Batman: The Dark Knight Rises",
+    "year": 2012,
+    "target": "3842d1f3e3",
+    "target_title": "The Dark Knight Rises",
+    "target_year": 2012,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "f54952336c",
+    "title": "7 The Dark Knight Rises",
+    "year": 2012,
+    "target": "3842d1f3e3",
+    "target_title": "The Dark Knight Rises",
+    "target_year": 2012,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "8ecb331823",
+    "title": "Batman 3 The Dark Knight Rises",
+    "year": 2012,
+    "target": "3842d1f3e3",
+    "target_title": "The Dark Knight Rises",
+    "target_year": 2012,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "acbeada2fe",
+    "title": "The Dark Knight Rises 2012720p",
+    "year": null,
+    "target": "3842d1f3e3",
+    "target_title": "The Dark Knight Rises",
+    "target_year": 2012,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "9125a872ba",
+    "title": "The Dark Knight RisesM",
+    "year": null,
+    "target": "3842d1f3e3",
+    "target_title": "The Dark Knight Rises",
+    "target_year": 2012,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "833ba8d1dc",
+    "title": "x265 The Dark Knight Rises",
+    "year": 2012,
+    "target": "3842d1f3e3",
+    "target_title": "The Dark Knight Rises",
+    "target_year": 2012,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "eb66ff3fa3",
+    "title": "The Shawshank",
+    "year": 1994,
+    "target": "67e6c119a6",
+    "target_title": "The Shawshank Redemption",
+    "target_year": 1994,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "fe5fc03907",
+    "title": "The Shawshank Redemption",
+    "year": null,
+    "target": "67e6c119a6",
+    "target_title": "The Shawshank Redemption",
+    "target_year": 1994,
+    "reason": "yearless duplicate"
+  },
+  {
+    "source": "e1096036c7",
+    "title": "Shawshank Remdemption",
+    "year": 1994,
+    "target": "67e6c119a6",
+    "target_title": "The Shawshank Redemption",
+    "target_year": 1994,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "0ed1f40007",
+    "title": "The Shawshank Redemption Trailer",
+    "year": 1994,
+    "target": "67e6c119a6",
+    "target_title": "The Shawshank Redemption",
+    "target_year": 1994,
+    "reason": "trailer"
+  },
+  {
+    "source": "00b1c8130b",
+    "title": "1569418555 1 The Shawshank Redemption",
+    "year": null,
+    "target": "67e6c119a6",
+    "target_title": "The Shawshank Redemption",
+    "target_year": 1994,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "ea322d0de7",
+    "title": "The Shawshank Redemption ml",
+    "year": 1994,
+    "target": "67e6c119a6",
+    "target_title": "The Shawshank Redemption",
+    "target_year": 1994,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "183dc3ddaf",
+    "title": "Shawshanks",
+    "year": null,
+    "target": "67e6c119a6",
+    "target_title": "The Shawshank Redemption",
+    "target_year": 1994,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "7b50b25b79",
+    "title": "The Shawshank Redemption 1994720pYIFYMSone",
+    "year": null,
+    "target": "67e6c119a6",
+    "target_title": "The Shawshank Redemption",
+    "target_year": 1994,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "a390760175",
+    "title": "The Shawshank Redemption (1994",
+    "year": null,
+    "target": "67e6c119a6",
+    "target_title": "The Shawshank Redemption",
+    "target_year": 1994,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "2c8f88f555",
+    "title": "The-Shawshank-Redemption 1994-720p Malayalam",
+    "year": null,
+    "target": "67e6c119a6",
+    "target_title": "The Shawshank Redemption",
+    "target_year": 1994,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "0fb49b8185",
+    "title": "Links The Shawshank Redemption 1994BDRip Tamil Telugu",
+    "year": null,
+    "target": "67e6c119a6",
+    "target_title": "The Shawshank Redemption",
+    "target_year": 1994,
+    "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "059d5f67cf",
+    "title": "links The Shawshank Redemption",
+    "year": null,
+    "target": "67e6c119a6",
+    "target_title": "The Shawshank Redemption",
+    "target_year": 1994,
+    "reason": "reviewed alias or malformed title"
+  }
+]

@@ -134,7 +134,7 @@ async def admin_command(ctx, client, m, cmd, args, say):
     if cmd == 'filmids':
         if not raw:
             await say('Usage: /filmids FILM_ID or film title/year'); return True
-        f = ctx.index.get(raw)
+        f = ctx.index.get(raw, include_hidden=True)
         if not f:
             hits = (await asyncio.to_thread(ctx.index.search,raw)).hits
             if len(hits) != 1:
@@ -368,7 +368,7 @@ async def identity_audit(ctx):
     sampled = orphan = 0
     async for batch in ctx.store.iter_file_batches(500):
         fids = {r.film for r in batch}
-        found = await ctx.store.get_films_by_ids(list(fids))
+        found = await ctx.store.get_films_by_ids(list(fids), include_hidden=True)
         sampled = len(batch)
         orphan = sum(r.film not in found for r in batch)
         break
