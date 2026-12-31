@@ -12,6 +12,7 @@ from __future__ import annotations
 import hashlib
 import itertools
 import math
+import re
 import sqlite3
 import threading
 from collections import Counter, defaultdict
@@ -276,7 +277,8 @@ class FilmIndex:
                     year = int(t)
                     del toks[i]
                     break
-        qkey = core_key(" ".join(toks))
+        literal = " ".join(toks)
+        qkey = core_key(literal)
         qtoks = qkey.split()
 
         corrected = unsure = False
@@ -300,7 +302,32 @@ class FilmIndex:
                 hits = same
             else:
                 year_relaxed = True
-        hits.sort(key=lambda h: (-h.score, -(h.film.year or 0), h.film.title))
+        # Literal titles must never lose to a popular alias or a partial match.
+        # Article-free queries treat the canonical article as optional.
+        if corrected:
+            literal = qkey
+        def rank(h):
+            f = h.film
+            title = normalize(f.title)
+            key = core_key(title)
+            direct = title == literal or (literal == qkey and key == qkey)
+            if direct:
+                tier = 0
+            elif key == qkey:
+                tier = 1
+            elif key.replace(" ", "") == qkey.replace(" ", ""):
+                tier = 2
+            elif h.match == "exact":
+                tier = 3
+            elif (re.search(r"\b(?:official trailer|trailer|part\s*0[1-9]\d?)$", key)
+                  and key.startswith(qkey + " ")):
+                tier = 5
+            else:
+                tier = 4
+            if tier <= 2:
+                return (tier, f.year is None, -f.file_count, -h.score, -(f.year or 0), title, f.id)
+            return (tier, False, 0, -h.score, -(f.year or 0), title, f.id)
+        hits.sort(key=rank)
         hits = hits[:limit]
         res = SearchResult("choose", hits, qkey, year, year_relaxed, corrected)
 
@@ -308,7 +335,7 @@ class FilmIndex:
             res.kind, res.hits = "suggest", hits[:3]
             return res
         exact = [h for h in hits if h.match == "exact"]
-        if len(exact) == 1:
+        if len(exact) == 1 and hits[0].match == "exact":
             res.kind = "match"
         elif not exact and hits[0].match == "prefix" and \
                 (len(hits) == 1 or hits[0].score - hits[1].score >= 8):

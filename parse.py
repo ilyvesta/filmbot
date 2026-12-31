@@ -546,7 +546,21 @@ def reviewed_intermedia_prefix(name):
         if (int(head.group(1)),normalize(rest[:y.start()]),int(y.group())) in _INTERMEDIA_KEYS:return head
     return None
 
+# Observed recurring uploader labels; bare HW/PM remain valid title words.
+_PROMINENT_PROMO = re.compile(r"(?i)^\[TIF\]\.HW\.|^MLM_")
+_PM_HEVC_PREFIX = re.compile(r"(?i)^PM_")
+_PM_HEVC_TAG = re.compile(r"(?i)@PM_HEVC(?=[\s._\-\])}]|$)")
+
+def reviewed_prominent_prefix(name):
+    name = name or ""
+    m = _PROMINENT_PROMO.match(name)
+    if not m and _PM_HEVC_TAG.search(name):
+        m = _PM_HEVC_PREFIX.match(name)
+    return m if m and _RELEASE_CUE.search(name[m.end():]) else None
+
 def reviewed_followup_prefix(name):
+    prominent=reviewed_prominent_prefix(name)
+    if prominent:return prominent
     numbered=reviewed_intermedia_prefix(name)
     if numbered:return numbered
     m=_FOLLOWUP_PREFIX.match(name or "")
@@ -590,7 +604,8 @@ _RECOVERY_PROMO_HANDLE = re.compile(
 
 def strip_audited_prefix(name: str) -> str:
     for _ in range(4):
-        headed = _AUDITED_HEADER.sub("", name)
+        prominent = reviewed_prominent_prefix(name)
+        headed = _AUDITED_HEADER.sub("", name[prominent.end():] if prominent else name)
         bare = reviewed_bare_prefix(headed)
         if bare:
             headed = headed[bare.end():]
