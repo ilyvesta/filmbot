@@ -1,0 +1,51 @@
+name: Film catalogue repair
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Preview, approve, resume, status, stop or explicitly release a stale job"
+        type: choice
+        required: true
+        default: preview
+        options: [preview, review, apply, resume, status, discard, stop, release-stale]
+      scope:
+        description: "Scope (preview only)"
+        type: choice
+        required: true
+        default: prominent-promos
+        options: [prominent-promos, prefix-audit, leading-promos, promo-followup, hurt-locker, targeted, aliases, timestamps, promos, all]
+      token:
+        description: "Exact repair plan token (review/apply/resume/discard)"
+        type: string
+        required: false
+      request:
+        description: "Exact workflow request ID (stop/release-stale; release only after confirming old bot stopped)"
+        type: string
+        required: false
+      page:
+        description: "Review page (10 identity groups per page)"
+        type: string
+        default: "1"
+permissions:
+  contents: read
+jobs:
+  repair:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install 'pymongo>=4.13,<5'
+      - name: Submit or inspect repair in live FilmBot
+        env:
+          FILM_MONGO_URI: ${{ secrets.FILM_MONGO_URI }}
+          FILM_DB: ${{ secrets.FILM_DB }}
+          REPAIR_ACTION: ${{ inputs.action }}
+          REPAIR_SCOPE: ${{ inputs.scope }}
+          REPAIR_TOKEN: ${{ inputs.token }}
+          REPAIR_REQUEST: ${{ inputs.request }}
+          REPAIR_PAGE: ${{ inputs.page }}
+        run: python tools/repair_workflow.py --action "$REPAIR_ACTION" --scope "$REPAIR_SCOPE" --token "$REPAIR_TOKEN" --request "$REPAIR_REQUEST" --page "$REPAIR_PAGE"

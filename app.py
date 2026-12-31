@@ -112,10 +112,11 @@ async def main() -> None:
             await handlers.resume_index(ctx, client)
     from film_upgrade import auto_index_worker, catchup_worker
     from film_digest_control import run as film_digest_job
+    from repair_jobs import worker as repair_job_worker
     tasks = [asyncio.create_task(film_digest_job(ctx, client)), asyncio.create_task(boot()), asyncio.create_task(handlers.requests_job(ctx, client)),
              asyncio.create_task(handlers.sweeper(ctx, client)), asyncio.create_task(handlers.stats_job(ctx, client)),
              asyncio.create_task(heartbeat(ctx, client)), asyncio.create_task(auto_index_worker(ctx)),
-             asyncio.create_task(catchup_worker(ctx, client))]
+             asyncio.create_task(catchup_worker(ctx, client)), asyncio.create_task(repair_job_worker(ctx, client))]
     if chromatic:
         tasks.append(asyncio.create_task(chromatic.run(client)))
     await idle()

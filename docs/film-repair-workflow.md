@@ -1,0 +1,34 @@
+# Film catalogue repair workflow
+
+One-time setup: deploy FilmBot from main with the mailbox worker. Existing
+`FILM_MONGO_URI` and `FILM_DB` repository secrets must permit reading and writing
+the database's `settings` collection. No new Telegram credentials or public
+HTTP endpoint are needed. Finish any interrupted repair before upgrading the
+parser/repair engine; an old policy fingerprint cannot authorize a new engine.
+
+Open Actions → Film catalogue repair → Run workflow (main):
+1. `preview`, choose a scope. This queues a job for the live bot, not a database
+   update to films/files. The same exact journal as Telegram is created.
+2. `status` and `review` (token plus page) show progress and grouped proposed
+   changes. Review never edits catalogue records.
+3. `apply` with the exact token from the preview, after reviewing it.
+4. If interrupted, `resume` with the same token. To stop, use `stop` with the
+   exact workflow request ID, or the usual Telegram stop command. An unapplied
+   preview can be discarded with the token.
+
+The workflow prints a request ID. If the workflow wait expires while the bot is
+running a repair, the job is still running. Check status rather than resubmitting.
+A queued job expires after ten minutes if the bot is busy or unavailable.
+Only one request may be queued/running. The bot makes all catalogue writes,
+updates its existing search index and redirects, and takes the existing lock
+shared by ingestion. Manual indexing is not interrupted. Existing Telegram
+commands remain available.
+
+If the bot is hard-killed while processing, its mailbox may still say running.
+After verifying the old process is stopped, use `release-stale` with the exact
+request ID only once its heartbeat is at least five minutes old. This does
+not alter the repair journal or retry writes. Inspect status, then explicitly
+resume using the journal's token. Do not release an active or uncertain process.
+
+A deployed engine must match the workflow's fingerprint; a parser upgrade still
+requires deployment, but repeated repairs with the same engine do not.
