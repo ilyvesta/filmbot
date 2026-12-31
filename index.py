@@ -102,6 +102,8 @@ class FilmIndex:
         self._db.executescript(_SCHEMA)
         self._lock = threading.RLock()
         self._redirects: dict[str, str] = {}
+        self._visibility_rules = {}
+        self._visibility_locks = lambda: {}
         self._vocab: dict[str, int] = {}                    # word -> names containing it
         self._wtri: dict[str, list[str]] = defaultdict(list)  # trigram -> words
         for (w, c) in self._db.execute("SELECT word, COUNT(*) FROM posting GROUP BY word"):
@@ -154,6 +156,29 @@ class FilmIndex:
         with self._lock:
             self._redirects = dict(redirects)
 
+    def set_visibility_rules(self, rules, locks=None):
+        with self._lock:
+            self._visibility_rules = dict(rules)
+            if locks is not None:
+                self._visibility_locks = locks
+
+    def is_suppressed(self, fid):
+        """Only hide unchanged reviewed sources with a surviving canonical film."""
+        from catalogue_visibility import MIN_CANONICAL_FILES
+        with self._lock:
+            rule = self._visibility_rules.get(fid)
+            if not rule or fid in self._visibility_locks():
+                return False
+            src = self._db.execute("SELECT title,year FROM film WHERE fid=?", (fid,)).fetchone()
+            if src != (rule["title"],rule["year"]):
+                return False
+            dst = self._db.execute("SELECT title,year,file_count FROM film WHERE fid=?", (rule["target"],)).fetchone()
+            return bool(dst and dst[:2]==(rule["target_title"],rule["target_year"]) and dst[2]>=MIN_CANONICAL_FILES)
+
+    def hidden_ids(self):
+        with self._lock:
+            return [fid for fid in self._visibility_rules if self.is_suppressed(fid)]
+
     def add_redirect(self, source, target):
         with self._lock:
             if source != target:
@@ -176,10 +201,12 @@ class FilmIndex:
                 fid = self._redirects[fid]
             return original
 
-    def get(self, fid: str) -> Film | None:
+    def get(self, fid: str, *, include_hidden=False) -> Film | None:
         with self._lock:
             fid = self.resolve(fid)
             row = self._db.execute(f"SELECT {_FILM_COLS} FROM film f WHERE f.fid=?", (fid,)).fetchone()
+            if not include_hidden and self.is_suppressed(fid):
+                return None
         return Film(*row) if row else None
 
     def record_open(self, fid: str) -> None:
@@ -262,7 +289,7 @@ class FilmIndex:
                 "ORDER BY f.year DESC, f.title, f.fid",
                 (key, key.replace(" ", ""), year, year),
             ).fetchall()
-        return [Film(*row) for row in rows]
+        return [Film(*row) for row in rows if not self.is_suppressed(row[0])]
 
     def search(self, query: str, limit: int = 10) -> SearchResult:
         toks = normalize(query).split()
@@ -370,6 +397,8 @@ class FilmIndex:
 
         def put(row, score: float, match: str) -> None:
             film = Film(*row)
+            if self.is_suppressed(film.id):
+                return
             if film.id not in out or out[film.id][1] < score:
                 out[film.id] = (film, score, match)
 
