@@ -809,7 +809,7 @@ async def run_apply(ctx,client,plan,cfg,status):
     plan["status"]="complete"; await checkpoint(db,plan)
     ctx.filmrepair_preserve=False
 
-async def command(ctx,client,args,say):
+async def command(ctx,client,args,say,*,expected_plan=None):
     from handlers import _edit
     action=args[0].lower() if args else "status"
     if action=="all":
@@ -829,6 +829,8 @@ async def command(ctx,client,args,say):
         except ValueError as e: await say(escape(str(e)))
         return
     plan=await state(db)
+    if expected_plan is not None and expected_plan != ((plan.get("token"),plan.get("status")) if plan else (None,None)):
+        await say("Repair plan changed; review current status before retrying."); return
     if action=="status":
         await say(summary(plan) if plan else "No film repair plan. /filmrepair all · /filmrepair identitymap")
         return
