@@ -22,6 +22,17 @@ class CatalogueVisibility(unittest.TestCase):
         ix.refresh_film(r['target'],r['target_title'],r['target_year'],161,0,())
         ix.refresh_film(r['source'],'Reclassified film',2020,3,0,())
         self.assertFalse(ix.is_suppressed(r['source']))
+    def test_exact_reviewed_alias_search_reaches_live_canonical(self):
+        ix=FilmIndex();rules=load_rules();r=rules["056fb8cfbf"]
+        ix.add_films([(r["title"],r["year"],1,0,(),r["source"]),
+                      (r["target_title"],r["target_year"],100,0,(),r["target"])])
+        ix.set_visibility_rules(rules)
+        self.assertEqual([h.film.id for h in ix.search(r["title"]).hits],[r["target"]])
+        self.assertIsNone(ix.get(r["source"]))
+        self.assertEqual(ix.get(r["source"],include_hidden=True).id,r["source"])
+        ix.refresh_film(r["target"],r["target_title"],r["target_year"],9,0,())
+        self.assertEqual([h.film.id for h in ix.search(r["title"]).hits],[r["source"]])
+
     def test_manifest_has_no_hidden_targets(self):
         rules=load_rules()
         self.assertGreaterEqual(len(rules),80)
