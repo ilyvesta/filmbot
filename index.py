@@ -103,6 +103,7 @@ class FilmIndex:
         self._lock = threading.RLock()
         self._redirects: dict[str, str] = {}
         self._visibility_rules = {}
+        self._nonfilm_rules = {}
         self._visibility_locks = lambda: {}
         self._vocab: dict[str, int] = {}                    # word -> names containing it
         self._wtri: dict[str, list[str]] = defaultdict(list)  # trigram -> words
@@ -156,9 +157,10 @@ class FilmIndex:
         with self._lock:
             self._redirects = dict(redirects)
 
-    def set_visibility_rules(self, rules, locks=None):
+    def set_visibility_rules(self, rules, locks=None, nonfilm=None):
         with self._lock:
             self._visibility_rules = dict(rules)
+            self._nonfilm_rules = dict(nonfilm or {})
             if locks is not None:
                 self._visibility_locks = locks
 
@@ -166,18 +168,20 @@ class FilmIndex:
         """Only hide unchanged reviewed sources with a surviving canonical film."""
         from catalogue_visibility import MIN_CANONICAL_FILES
         with self._lock:
-            rule = self._visibility_rules.get(fid)
+            rule = self._visibility_rules.get(fid) or self._nonfilm_rules.get(fid)
             if not rule or fid in self._visibility_locks():
                 return False
-            src = self._db.execute("SELECT title,year FROM film WHERE fid=?", (fid,)).fetchone()
-            if src != (rule["title"],rule["year"]):
+            src = self._db.execute("SELECT title,year,file_count FROM film WHERE fid=?", (fid,)).fetchone()
+            if not src or src[:2] != (rule["title"],rule["year"]) or ("max_source_files" in rule and src[2]>rule["max_source_files"]):
                 return False
+            if fid in self._nonfilm_rules:
+                return True
             dst = self._db.execute("SELECT title,year,file_count FROM film WHERE fid=?", (rule["target"],)).fetchone()
             return bool(dst and dst[:2]==(rule["target_title"],rule["target_year"]) and dst[2]>=MIN_CANONICAL_FILES)
 
     def hidden_ids(self):
         with self._lock:
-            return [fid for fid in self._visibility_rules if self.is_suppressed(fid)]
+            return [fid for fid in self._visibility_rules.keys() | self._nonfilm_rules.keys() if self.is_suppressed(fid)]
 
     def add_redirect(self, source, target):
         with self._lock:
@@ -398,7 +402,13 @@ class FilmIndex:
         def put(row, score: float, match: str) -> None:
             film = Film(*row)
             if self.is_suppressed(film.id):
-                return
+                # A literal reviewed alias should still find the surviving film.
+                # Do not broaden fuzzy/prefix matches or alter stored direct links.
+                if match != "exact" or film.id in self._nonfilm_rules:
+                    return
+                film = self.get(self._visibility_rules[film.id]["target"])
+                if film is None:
+                    return
             if film.id not in out or out[film.id][1] < score:
                 out[film.id] = (film, score, match)
 

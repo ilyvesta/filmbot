@@ -213,7 +213,7 @@ def strip_custom_promos(value: str, promos=()) -> str:
 
 # Observed uploader handles, matched only with an explicit @ and delimiter.
 # Never strip a bare title word or an unregistered underscore handle.
-_AUDITED_HANDLE = re.compile(r"(?i)^[\s_|]*@(?:I[ ._-]+M[ ._-]+D[ ._-]+B|MJ[ ._-]+Linkz|Mallu[ ._-]+Movies|Tamilrockers[ ._-]+vpn|Cinema[ ._-]+Company|C[ ._-]+V|CC[ ._-]+(?:New|Links)|FBM[ ._-]+(?:New|x265)|CK[ ._-]+Moviez|Team[ ._-]+HDT|Movie[ ._-]+Bazar[ ._-]+369|Irfan[ ._-]+Ali[ ._-]+786(?:[ ._-]+Filmy4Cab[ ._-]+com)?|Gx[ ._-]+Movies|OMKV[ ._-]+Movies|MC[ ._-]+4U|Adult[ ._-]+MovieX|BM[ ._-]+Links|Cinema[ ._-]+Beacon|FBM[ ._-]+(?:Tamil|Telugu|Malayalam|Kannada|Hindi)|CC[ ._-]+X265|Tamilrockers[ ._-]+TG|Mc[ ._-]+South|Tamil[ ._-]+Moviesu|R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]+G|RARBG|HEVC_Moviesz|CU_ALL|mobile_mm|MM_New|MM_Links|MM_Linkz|MM_Old|x265_E4E|E4E_Rockers|CC_All|TROLLDCOMPANY|Tamil_LinkzZ|telugu_moviez|ASIAN_KING|PkOne|mkv[ _.-]+blasters|mfmixsouth|mfmixdub|MCArchives|Flickpix|moviegallery|WMR|CC|CK|IM)(?=[ ._\-:|])[\s._\-:|]+")
+_AUDITED_HANDLE = re.compile(r"(?i)^[\s_|]*@(?:I[ ._-]+M[ ._-]+D[ ._-]+B|MJ[ ._-]+Linkz|Mallu[ ._-]+Movies|Tamilrockers[ ._-]+vpn|Cinema[ ._-]+Company|C[ ._-]+V|CC[ ._-]+(?:New|Links)|FBM[ ._-]+(?:New|x265)|CK[ ._-]+Moviez|Team[ ._-]+HDT|Movie[ ._-]+Bazar[ ._-]+369|Irfan[ ._-]+Ali[ ._-]+786(?:[ ._-]+Filmy4Cab[ ._-]+com)?|Gx[ ._-]+Movies|OMKV[ ._-]+Movies|MC[ ._-]+4U|Adult[ ._-]+MovieX|BM[ ._-]+Links|Cinema[ ._-]+Beacon|FBM[ ._-]+(?:Tamil|Telugu|Malayalam|Kannada|Hindi)|CC[ ._-]+X265|Tamilrockers[ ._-]+TG|Mc[ ._-]+South|Tamil[ ._-]+Moviesu|R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]+G|RARBG|HEVC_Moviesz|CU_ALL|mobile_mm|MM_New|MM_Links|MM_Linkz|MM_Old|x265_E4E|E4E_Rockers|CC_All|TROLLDCOMPANY|Tamil_LinkzZ|telugu_moviez|ASIAN_KING|PkOne|mkv[ _.-]+blasters|mfmixsouth|mfmixdub|mfmixgujarati|mxg00|MCArchives|Flickpix|moviegallery|WMR|CC|CK|IM)(?=[ ._\-:|])[\s._\-:|]+")
 
 # Confirmed historical uploader labels, anchored at the beginning only.
 _AUDITED_LABEL = re.compile(r"(?i)^[\s_]*(?:BM[ ._-]+Links|Cinema[ ._-]+Beacon|Tamilrockers[ ._-]+TG|Mc[ ._-]+South|Tamil[ ._-]+Moviesu|R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]+G|E4E[ ._-]+Rockers|E4E|αнмα∂[ ._-]+ғαιвεяs|MM[ ._-]+(?:New|Links|Linkz|Old)|Tamil[ ._-]+LinkzZ|telugu[ ._-]+moviez|TROLLDCOMPANY|CK[ ._-]+(?:Moviez|™)|CC[ ._-]+ALL[ ._-]+MOVIES2|CC[ ._-]+ALL|HEVC[ ._-]+Moviesz|mfmixdub|mfmixsouth)(?=[ ._\-:|])[\s._\-:|]+")
@@ -251,7 +251,9 @@ def reviewed_bare_prefix(name):
             continue
         tech = _PREFIX_TECH.search(rest)
         ext = rest.rsplit(".", 1)[-1].casefold() if "." in rest else ""
-        if tech or (pattern is _INFOTAINMENT_PROMO and ext in VIDEO_EXTS):
+        edition = pattern is _GC_PROMO and ext in VIDEO_EXTS and re.search(
+            r"(?i)(?:19|20)\d{2}[ ._]+EXTENDED\.[A-Za-z0-9]+$", rest)
+        if tech or edition or (pattern is _INFOTAINMENT_PROMO and ext in VIDEO_EXTS):
             return m
     return None
 
@@ -320,11 +322,17 @@ _DEC28_BARE_AM = re.compile(
     r"(?i)^\s*AM_+[ \t]*(?=(?:3[ ._]+Moonu[ ._\[(]+2012|"
     r"Chak[ ._]+de[ ._]+india[ ._\[(]+2007|Eternals[ ._\[(]+2021)(?!\d))"
 )
+# January 1: source filenames corroborate these exact release labels across
+# separate films. The shorter OB spelling requires a dotted/underscore form
+# plus dated technical evidence. Never strip plain OB or a bare title word.
+_JAN01_DATED_TECH_PROMO = re.compile(r"(?i)^\s*(?:TIF_HW_+|HN_+|OB[._]+|@FBM_Dubbed[ ._-]+|@SwM_Links_+)")
+_JAN01_SM4_PROMO = re.compile(r"(?i)^\s*SM4_+")
+
 _PREFIX_KMOVIE = re.compile(r"(?i)(?<![A-Za-z0-9])Kmovie(?![A-Za-z0-9])")
 _PREFIX_NO_TITLE = re.compile(r"(?i)^(?:(?:19|20)\d{2}|\d{3,4}p|x26[45]|hevc)(?![A-Za-z0-9])")
 
 def reviewed_jump_prefix(name):
-    for pattern in (_REVIEWED_DOMAIN,_REVIEWED_JOINED_LABEL,_REVIEWED_SHORT_LABEL,_REVIEWED_AT_UNDERSCORE,_REVIEWED_KDG,_TARGETED_TAGGED_PROMO,_REVIEWED_MOVIES_TAG,_REVIEWED_MOVIES_KATTA,_DEC28_PROMO,_DEC28_EXTRA,_DEC28_BARE_AM):
+    for pattern in (_REVIEWED_DOMAIN,_REVIEWED_JOINED_LABEL,_REVIEWED_SHORT_LABEL,_REVIEWED_AT_UNDERSCORE,_REVIEWED_KDG,_TARGETED_TAGGED_PROMO,_REVIEWED_MOVIES_TAG,_REVIEWED_MOVIES_KATTA,_DEC28_PROMO,_DEC28_EXTRA,_DEC28_BARE_AM,_JAN01_DATED_TECH_PROMO,_JAN01_SM4_PROMO):
         m=pattern.match(name or "")
         if not m:continue
         rest=name[m.end():]
@@ -334,7 +342,7 @@ def reviewed_jump_prefix(name):
         if not (_DATED_PREFIX_YEAR.search(rest) or _GLUED_TECH_YEAR.search(rest) or _GLUED_RELEASE_YEAR.search(rest)) or (_PREFIX_NO_TITLE.match(rest) and not numeric_title):continue
         tech=_PREFIX_TECH.search(rest)
         ext=rest.rsplit(".",1)[-1].casefold() if "." in rest else ""
-        if pattern is _REVIEWED_SHORT_LABEL and not tech:continue
+        if pattern in (_REVIEWED_SHORT_LABEL,_JAN01_DATED_TECH_PROMO) and not tech:continue
         if pattern is _REVIEWED_KDG and not _PREFIX_KMOVIE.search(rest):continue
         if tech or ext in VIDEO_EXTS|SUB_EXTS:return m
     return None
@@ -347,7 +355,37 @@ _M_HJ_SERIES_HEADER = re.compile(r"(?i)^\s*M\.HJ\.+")
 _KNOWN_EP = re.compile(r"(?i)(?<![A-Za-z0-9])E\d{1,4}(?![A-Za-z0-9])")
 _SINGLE_KNOWN_EP = re.compile(r"(?i)(?<![A-Za-z0-9])E([1-9])(?![A-Za-z0-9])")
 
+# Observed Dragon Ball episode release families, not numbered theatrical movies.
+_DB_SUPER_HEAD = re.compile(r"(?i)^\s*αηιмє[ _]+¢нαηηєℓ[ ._-]+(\d{1,3})[ ._-]+dragon[ ._-]*ball[ ._-]+super(?=[ ._-])")
+_DB_SUPER_EP = re.compile(r"(?i)^\s*(?:\[HorribleSubs\][ ._-]+)?dragon[ ._-]*ball[ ._-]+super[ ._-]+(?:(?:episode|episod)[ ._-]+)?(\d{1,3})(?=[ ._\[(\-]|$)")
+_DB_HEROES_EP = re.compile(r"(?i)^\s*dragon[ ._-]*ball[ ._-]+heroes[ ._-]+(\d{1,3})(?=[ ._\[(\-]|$)")
+_DB_Z_EP = re.compile(r"(?i)^\s*dragon[ ._-]*ball[ ._-]+z[ ._-]+episode[ ._-]+(\d{1,3})(?=[ ._\[(\-]|$)")
+
+def dragon_episode_name(raw):
+    for name,pattern,limit in (("Dragon Ball Super",_DB_SUPER_HEAD,131),
+                               ("Dragon Ball Super",_DB_SUPER_EP,131),
+                               ("Dragon Ball Heroes",_DB_HEROES_EP,999),
+                               ("Dragon Ball Z",_DB_Z_EP,291)):
+        m=pattern.match(raw or "")
+        if m and 1<=int(m[1])<=limit:
+            rest=raw[m.end():]
+            # Only observed episode tails, not a numbered movie subtitle or year.
+            if pattern is _DB_SUPER_HEAD and not re.fullmatch(r"(?i)[ ._-]*(?:(?:mp4|mkv)[ ._-]*)?(?:eng(?:[ ._-]+sub)?[ ._-]*)?\.(?:mp4|mkv|avi)",rest):
+                continue
+            if pattern in (_DB_SUPER_EP,_DB_HEROES_EP) and not re.match(r"(?i)^[ ._-]*(?:\.(?:mp4|mkv)$|(?:mp4|mkv)$|\[\d{3,4}p\]|\(\d{3,4}p\))",rest):
+                continue
+            ext=raw.rsplit(".",1)[-1].casefold()
+            if ext in VIDEO_EXTS|SUB_EXTS:
+                if pattern is _DB_Z_EP:
+                    tail=re.match(r"(?i)^[ ._-]+and[ ._-]+(\d{1,3})(?=[ ._-])",rest)
+                    if tail and int(m[1])<=int(tail[1])<=limit:
+                        return f"{name} E{int(m[1]):03d}-E{int(tail[1]):03d}"+rest[tail.end():]
+                return f"{name} E{int(m[1]):03d}"+rest
+    return None
+
 def reviewed_series_filename(raw):
+    dragon=dragon_episode_name(raw)
+    if dragon:return dragon
     m=_REVIEWED_SERIES_HEADER.match(raw or "")
     mhj = _M_HJ_SERIES_HEADER.match(raw or "") if not m else None
     m=m or mhj
@@ -375,6 +413,7 @@ _INTERMEDIA_KEYS = frozenset({
     (6, 'schindlers list', 1993),
     (7, 'pulp fiction', 1994),
     (10, 'fight club 10th anniversary edition', 1999),
+    (11, 'the lord of the rings the fellowship of the ring', 2001),
     (12, 'star wars episode v the empire strikes back', 1980),
     (13, 'forrest gump', 1994),
     (14, 'inception', 2010),
@@ -572,7 +611,7 @@ def reviewed_followup_prefix(name):
     return None
 
 _RARBG_SUFFIX = re.compile(r"(?i)(?<![A-Za-z0-9])R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]+G(?=\s*[\])}]?\s*$)")
-_GLUED_TECH_YEAR = re.compile(r"(?i)(?<!\d)((?:19|20)\d{2})(?=(?:2160|1440|1080|720|576|480|360)p\b|(?:BDRip|BRRip|BluRay|WEBRip|WEB[ ._-]?DL|HDRip|Extended|Remastered|Unrated)\b)")
+_GLUED_TECH_YEAR = re.compile(r"(?i)(?<!\d)((?:19|20)\d{2})(?=(?:(?:2160|1440|1080|720|576|480|360)p|BDRip|BRRip|BluRay|WEBRip|WEB[ ._-]?DL|HDRip|Extended|Remastered|Unrated)(?![A-Za-z0-9]))")
 _GLUED_RELEASE_YEAR = re.compile(r"(?i)(?<![A-Za-z0-9])((?:19|20)\d{2})(Tamil|Telugu|Malayalam|Kannada|Hindi)(?=[ ._-]+(?:\d{3,4}p|x26[45]|h26[45]|hevc|hdrip|dvdrip|bluray|web[ ._-]?(?:dl|rip))(?![A-Za-z0-9]))")
 
 # Confirmed explicitly tagged source labels from the 26 December live filename
@@ -602,10 +641,32 @@ _RECOVERY_PROMO_HANDLE = re.compile(
     r"(?=[\s.\-:|])[\s._\-:|]+"
 )
 
+# Independently observed across separate dated productions in the January
+# scatter audit. Compound HEVC tags must be consumed before the shorter
+# @CK/@MM handles, otherwise HEVC is mistaken for the title.
+_JAN01_COMPOUND_PROMO = re.compile(
+    r"(?i)^\s*(?:@(?:MJ[._]HEVC|FC_HEVC|CK[._]HEVC|MM[ _]HEVC|Mc_Paradiso|Clipmate_Movie|hindi_movie|ytsmovies)"
+    r"(?=[ ._:\-])(?:[ ._:\-]+)|Mzone(?:_+|\][ ._]+)|ECT[ \t]+-[ \t]+|"
+    r"🎥Cinematic[ _]World🖤[ \t]*|@filmeh[ \t]+کانال فیلمه[ \t]+)"
+)
+
+def reviewed_compound_prefix(name):
+    m = _JAN01_COMPOUND_PROMO.match(name or "")
+    if not m:
+        return None
+    rest=name[m.end():]
+    ext=rest.rsplit(".",1)[-1].casefold() if "." in rest else ""
+    if ext not in VIDEO_EXTS|SUB_EXTS or not _DATED_PREFIX_YEAR.search(rest) or _PREFIX_NO_TITLE.match(rest):
+        return None
+    return m
+
 def strip_audited_prefix(name: str) -> str:
     for _ in range(4):
         prominent = reviewed_prominent_prefix(name)
         headed = _AUDITED_HEADER.sub("", name[prominent.end():] if prominent else name)
+        compound = reviewed_compound_prefix(headed)
+        if compound:
+            headed = headed[compound.end():]
         bare = reviewed_bare_prefix(headed)
         if bare:
             headed = headed[bare.end():]
@@ -739,12 +800,31 @@ def _is_tech(low: str) -> bool:
                 or _EONLY.match(low) or _NXNN.match(low))
 
 
+def _reviewed_dated_shape(name):
+    """Repair exact, observed malformed title/date boundaries only."""
+    # Numbered Matrix collection: all three numbers and years must agree.
+    for number, body, year, title in (
+        ("01",r"The MATRIX - Movie",1999,"The Matrix"),
+        ("02",r"The Matrix - RELOADED",2003,"The Matrix Reloaded"),
+        ("03",r"The Matrix - REVOLUTIONS",2003,"The Matrix Revolutions"),
+    ):
+        m=re.match(rf"(?i)^{number}\. {body} \({year} - (\d{{3,4}}p BluRay)\)$",name)
+        if m:
+            return f"{title} ({year}) {m[1]}"
+    name=re.sub(r"(?i)^(The[ ._]+Lord[ ._]+Of[ ._]+(?:The[ ._]+)?Rings[ ._]+(?:The[ ._]+)?Fellowship[ ._]+Of[ ._]+The[ ._]+Ring)2001(?=[ ._@]|$)",r"\1 2001",name)
+    name=re.sub(r"(?i)^(The[ ._]+Matrix[ ._]+Revolutions[ ._]+)2003English$",r"\g<1>2003 English",name)
+    name=re.sub(r"(?i)^(The Silence of the Lambs) \(1991 English$",r"\1 (1991) English",name)
+    name=re.sub(r"(?i)^(The[ ._]+Silence[ ._]+Of[ ._]+The[ ._]+Lambs[ ._]+)1991© Telegram movies$",r"\g<1>1991",name)
+    return name
+
+
 def _parse(raw: str, name: str, rules=None) -> Parsed:
     name = name.strip()
     ext = None
     m = _EXT.search(name)
     if m and m.group(1).lower() in _STRIP_EXTS:
         ext, name = m.group(1).upper(), name[:m.start()]
+    name = _reviewed_dated_shape(name)
     # Observed explicit release-year labels; not generic bracket/handle stripping.
     name = re.sub(r"(?i)\(\s*movie[ ._-]+((?:19|20)\d{2})\s*\)",
                   lambda m: "(" + m[1] + ")" if _valid_year(m[1]) else m[0], name)
@@ -963,12 +1043,14 @@ def _parse(raw: str, name: str, rules=None) -> Parsed:
 def parse_filename(raw: str, promos=(), rules=None) -> Parsed:
     """Parse one filename. Falls back to the unstripped name if cleaning ate the title
     (e.g. '[REC] (2007)')."""
-    from multipart_release import split_part
+    from multipart_release import split_part, dated_archive_stem
     part = split_part(raw)
     if part:
         from dataclasses import replace
         from film_rules import title_exception
-        parsed = replace(parse_filename(part.parse_name, promos, rules), raw=raw, ext="SPLIT")
+        dated = dated_archive_stem(part)
+        parse_name = f"{dated[0]} ({dated[1]}).rar" if dated else part.parse_name
+        parsed = replace(parse_filename(parse_name, promos, rules), raw=raw, ext="SPLIT")
         exception = title_exception(raw, rules)
         return replace(parsed, title=exception[0], year=exception[1]) if exception else parsed
     if _OPAQUE_CAMERA.fullmatch(re.sub(r"(?i)\.[a-z0-9]{2,4}$", "", raw.strip())):
@@ -977,11 +1059,16 @@ def parse_filename(raw: str, promos=(), rules=None) -> Parsed:
     parsed = _parse(raw, _strip_promo(series_name if series_name is not None else raw, promos=promos), rules)
     if not parsed.title:
         parsed = _parse(raw, raw, rules)
-    from film_rules import title_exception
+    from film_rules import title_exception, reviewed_title_alias
     exception = title_exception(raw, rules)
     if exception:
         from dataclasses import replace
         parsed = replace(parsed, title=exception[0], year=exception[1])
+    elif parsed.kind=="movie" and parsed.year is not None:
+        canonical=reviewed_title_alias(parsed.title,parsed.year)
+        if canonical:
+            from dataclasses import replace
+            parsed=replace(parsed,title=canonical)
     # Explicit subtitle-language label alone is not a film title. Restrict
     # this to undated subtitle files; compatible caption evidence can still
     # recover a title, and a manual exception always wins.

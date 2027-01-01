@@ -696,9 +696,7 @@ async def deliver(ctx: Ctx, client, chat_id: int, rec: FileRec, quiet: bool = Fa
                 if numbers[0] != 1 or any(b != a+1 for a,b in zip(numbers,numbers[1:])):
                     multipart_note = "Some parts appear to be missing. Try another version if the file will not open."
                 bot = getattr(ctx, "bot_username", "")
-                if bot:
-                    import re
-                    rows = [[Btn(f"Get part {n:03d}", url=f"https://t.me/{bot}?start=f_{r.uid}")] for n,r in companions[:12] if re.fullmatch(r"[A-Za-z0-9_-]{1,62}",r.uid)] + rows
+                rows = ui.multipart_buttons(bot, rec.film, companions) + rows
             else:
                 multipart_note = "The other parts are not available here right now. Try another version."
         except Exception:
@@ -3028,8 +3026,8 @@ async def _rebuild_search_index(ctx: Ctx) -> None:
             batch = []
     if batch:
         await asyncio.to_thread(fresh.add_films, batch)
-    from catalogue_visibility import load_rules
-    fresh.set_visibility_rules(load_rules(), lambda: ctx.title_locks)
+    from catalogue_visibility import load_rules, load_nonfilm_rules
+    fresh.set_visibility_rules(load_rules(), lambda: ctx.title_locks, load_nonfilm_rules())
     ctx.index = fresh
     ctx.store.public_hidden_ids = fresh.hidden_ids
 

@@ -6,6 +6,7 @@ import re
 _VIDEO = r"mkv|mp4|avi|mov|wmv|webm|m4v|mpg|mpeg|ts|flv|3gp|vob|divx"
 _NUMBERED = re.compile(rf"^(.+\.(?:{_VIDEO}|zip|rar|7z))\.([0-9]{{3}})$", re.I)
 _RAR = re.compile(r"^(.+)\.part([0-9]+)\.rar$", re.I)
+_PHONOFILM_ARCHIVE = re.compile(r"([a-z0-9]+(?:-[a-z0-9]+)*)-(\d{4})-phonofilm", re.I)
 _ZIP = re.compile(r"^(.+)\.z([0-9]{2})$", re.I)
 
 @dataclass(frozen=True)
@@ -38,6 +39,14 @@ def split_part(name):
     if m and int(m[2]) > 0:
         return Part(m[1], int(m[2]), "zip", m[1] + ".zip")
     return None
+
+
+def dated_archive_stem(part):
+    """A provider-specific, explicitly dated RAR stem, not a generic slug guess."""
+    m = _PHONOFILM_ARCHIVE.fullmatch(part.base) if part.style == "rar" else None
+    if not m or not 1888 <= int(m[2]) <= 2100:
+        return None
+    return m[1].replace("-", " "), int(m[2])
 
 
 def matching_parts(rec, records):

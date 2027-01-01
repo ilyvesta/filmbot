@@ -1,5 +1,6 @@
 """Offline parser, identity, repair and restart regressions; no Atlas/Telegram access."""
 import copy
+import re
 from types import SimpleNamespace
 import unittest
 
@@ -130,6 +131,25 @@ class RepairPolicy(unittest.TestCase):
                      "720p.mkv","Tenet.mkv"]:
             with self.subTest(name=name):
                 self.assertIsNone(proposed_move(s,file("b",s,name),{})[0])
+    def test_multipart_exact_base_and_dated_evidence(self):
+        from film_repair import proposed_multipart_move
+        s=film("Joker Dolby Vision Raider10 part01",None)
+        d=file("a",s,"Joker - Dolby Vision - Raider10.part01.rar",x="RAR")
+        a,why=proposed_multipart_move(s,d,{})
+        self.assertIsNone(why)
+        self.assertEqual(a["target"],fid("Joker Dolby Vision Raider10",None))
+        self.assertFalse(a["require_existing"])
+        for v in (dict(d,n="Joker - Dolby Vision - Raider10.part02.rar"),dict(d,cap="Other film"),dict(d,n="Joker.part01.mkv"),dict(d,x="MKV"),dict(d,n="Other.part01.rar")):
+            self.assertIsNone(proposed_multipart_move(s,v,{})[0])
+        self.assertIsNone(proposed_multipart_move(dict(s,locked=True),d,{})[0])
+        s=film("The-Godfather-Part-Iii-1990-Phonofilm Part2",None)
+        d=file("b",s,"the-godfather-part-iii-1990-phonofilm.part2.rar",x="RAR")
+        a,why=proposed_multipart_move(s,d,{})
+        self.assertIsNone(why)
+        self.assertEqual(a["target"],fid("The Godfather Part III",1990))
+        self.assertTrue(a["require_existing"])
+        self.assertTrue(a["require_video_evidence"])
+
     def test_conflicting_year_caption(self):
         s=film("@WMR Annabelle",2014)
         self.assertIsNone(proposed_move(s,file("a",s,"@WMR_Annabelle_2017_720p.mkv"),{})[0])
@@ -221,7 +241,9 @@ class ScanColl(Coll):
     def matches(self,d,q):
         for k,v in q.items():
             if isinstance(v,dict) and "$gt" in v:
-                if not d.get(k) > v["$gt"]: return False
+                if not d.get(k) > v["$gt"] or ("$in" in v and d.get(k) not in v["$in"]): return False
+            elif isinstance(v,dict) and "$regex" in v:
+                if not re.search(v["$regex"],d.get(k) or "",re.I if "i" in v.get("$options","") else 0): return False
             elif isinstance(v,dict) and "$in" in v:
                 if d.get(k) not in v["$in"]: return False
             elif not super().matches(d,{k:v}): return False
@@ -308,6 +330,69 @@ class WholeScan(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(g["all_files"])
         self.assertEqual(db.files.rows,{d["_id"]:d for d in docs})
 
+    async def test_multipart_scope_preview_and_apply(self):
+        import asyncio,sys
+        from unittest.mock import patch, AsyncMock
+        import film_repair as repair
+        one=film("Interstellar part01",None)
+        two=film("Interstellar part02",None)
+        dated=film("The-Godfather-1972-Phonofilm Part1",None)
+        dest=film("The Godfather",1972)
+        legitimate=film("Wake in Fright Part2",None)
+        bad=film("Other-Title-2001-Phonofilm Part1",None)
+        docs=[file("a",one,"Interstellar.part01.rar",x="RAR"),
+              file("b",two,"Interstellar.part02.rar",x="RAR"),
+              file("c",dated,"the-godfather-1972-phonofilm.part1.rar",x="RAR"),
+              file("d",dest,"The.Godfather.1972.1080p.mkv"),
+              file("e",legitimate,"Wake.in.Fright.Part2.mkv"),
+              file("f",bad,"other-title-2001-phonofilm.part1.rar",x="RAR")]
+        db=SimpleNamespace(films=ScanColl([one,two,dated,dest,legitimate,bad]),files=ScanColl(docs),skips=ScanColl(),settings=ScanColl())
+        ctx=SimpleNamespace(store=SimpleNamespace(db=db),index=FilmIndex(),catalogue_lock=asyncio.Lock(),
+                            variant_cache=SimpleNamespace(invalidate=lambda _:None),filmrepair_stop=False)
+        with patch.dict(sys.modules,{"handlers":SimpleNamespace(_edit=AsyncMock())}):
+            plan=await repair.preview(ctx,None,{}, {},None,scope=repair.MULTIPART_SCOPE)
+            self.assertEqual((plan["proposed"],plan["checked"],plan["skips"]),(3,5,0))
+            self.assertEqual(db.files.rows,{d["_id"]:d for d in docs})
+            plan["status"]="applying"
+            await repair.run_apply(ctx,None,plan,{},None)
+        self.assertEqual((plan["applied"],plan["held"]),(3,0))
+        self.assertEqual(db.files.rows["a"]["f"],fid("Interstellar",None))
+        self.assertEqual(db.files.rows["b"]["f"],fid("Interstellar",None))
+        self.assertEqual(db.files.rows["c"]["f"],dest["_id"])
+        self.assertEqual(db.files.rows["e"]["f"],legitimate["_id"])
+        self.assertEqual(db.files.rows["f"]["f"],bad["_id"])
+        self.assertEqual(ctx.index.get(one["_id"]).id,fid("Interstellar",None))
+        self.assertEqual(db.files.rows["a"]["n"],docs[0]["n"])
+
+    async def test_consolidated_review_source_growth_and_destination_proof(self):
+        import asyncio,sys
+        from unittest.mock import patch,AsyncMock
+        import film_repair as repair
+        from catalogue_visibility import load_rules
+        r=next(r for r in load_rules().values() if r["title"]=="Hello 2017720p")
+        source=film(r["title"],r["year"])
+        dest=film(r["target_title"],r["target_year"],10)
+        f=file("original",source,"MLM_Hello_2017720p_Proper_HDRip_Tamil.mkv")
+        destfiles=[file("canon"+str(i),dest,"Hello.2017.720p.mkv") for i in range(10)]
+        cfg={"custom_promos":["mlm"]}
+        db=SimpleNamespace(films=ScanColl([source,dest]),files=ScanColl([f,*destfiles]),skips=ScanColl(),settings=ScanColl())
+        ctx=SimpleNamespace(store=SimpleNamespace(db=db),index=FilmIndex(),catalogue_lock=asyncio.Lock(),
+                            variant_cache=SimpleNamespace(invalidate=lambda _:None),filmrepair_stop=False)
+        self.assertEqual(repair.proposed_reviewed_catalogue_move({**source,"n":2},f,r,cfg)[1],"reviewed_source_changed")
+        self.assertEqual(repair.proposed_reviewed_catalogue_move(source,{**f,"cap":"Another Movie 2018"},r,cfg)[1],"reviewed_caption_disagrees")
+        with patch.dict(sys.modules,{"handlers":SimpleNamespace(_edit=AsyncMock())}):
+            plan=await repair.preview(ctx,None,cfg,{},None,scope=repair.REVIEWED_SCOPE)
+            self.assertEqual((plan["proposed"],plan["checked"],plan["skips"]),(1,1,0))
+            self.assertEqual(db.files.rows["original"]["f"],source["_id"])
+            group=await repair.get_group(db,plan,0)
+            self.assertEqual(group["redirect"],dest["_id"])
+            self.assertTrue(group["all_files"])
+            db.films.rows[dest["_id"]]["n"]=9
+            plan["status"]="applying"
+            await repair.run_apply(ctx,None,plan,cfg,None)
+            self.assertEqual((plan["applied"],plan["held"]),(0,1))
+            self.assertEqual(db.files.rows["original"]["f"],source["_id"])
+
     async def test_scan_resume_from_persisted_cursor(self):
         import sys
         from unittest.mock import patch, AsyncMock
@@ -331,3 +416,51 @@ class WholeScan(unittest.IsolatedAsyncioTestCase):
 if __name__=="__main__":
     unittest.main()
 
+
+class ReviewedEnrichedRepair(unittest.IsolatedAsyncioTestCase):
+    async def test_alias_and_mixed_identity_repair(self):
+        import asyncio,sys
+        from unittest.mock import patch,AsyncMock
+        import film_repair as repair
+        from catalogue_visibility import load_rules
+        cfg={"custom_promos":["pfm"]}
+        observations=[
+            ("ForrestGump",1994,"ForrestGump.(1994) REMASTERED 720p V2 BRRip x265 HEVCBay.mkv",""),
+            ("One Flew Over the Cuckoo s Nest",1975,"@moviezday.One_Flew_Over_the_Cuckoo_s_Nest_1975.mkv",""),
+            ("X-MenThe Last Stand",2006,"[PFM] X-MenThe.Last.Stand.2006.480p.BluRay.mkv",""),
+            ("X-MenDays of Future Past",2014,"[PFM] X-MenDays.of.Future.Past.2014.480p.BluRay.mkv",""),
+            ("OM Operation Mole",2026,"OM.Operation.Mole.2026.1080p.10Bit.NF.WEB-DL.Tamil.DDP5.mkv","OM.Operation.Mole.2026.1080p.10Bit.NF.WEB-DL.Tamil.DDP5.1.DS4K-themoviesboss"),
+        ]
+        rules=load_rules(); sources=[]; targets=[]; docs=[]
+        for i,(title,year,raw,cap) in enumerate(observations):
+            source=film(title,year);rule=rules[source["_id"]];dest=film(rule["target_title"],rule["target_year"],10)
+            d=file("alias"+str(i),source,raw,cap=cap)
+            sources.append(source);targets.append(dest);docs.append(d)
+            docs.extend(file("canon"+str(i)+"-"+str(j),dest,rule["target_title"]+f" ({year}).720p.mkv") for j in range(10))
+            self.assertEqual(parse_filename(raw,promos=["pfm"]).title,rule["target_title"])
+            self.assertEqual(repair.proposed_reviewed_catalogue_move(source,d,rule,cfg)[0]["target"],dest["_id"])
+            self.assertIsNone(repair.proposed_reviewed_catalogue_move(source,{**d,"cap":"Different Film (2013)"},rule,cfg)[0])
+        mixed=film("Mj",2013,2);sources.append(mixed)
+        for i,title in enumerate(("Krrish 3","Percy Jackson Sea Of Monsters")):
+            dest=film(title,2013,10);targets.append(dest)
+            d=file("mixed"+str(i),mixed,f"@Mj_Hevc {title} (2013) 720p BRRip.mkv");docs.append(d)
+            docs.extend(file("mixedcanon"+str(i)+"-"+str(j),dest,title+" (2013).720p.mkv") for j in range(10))
+            self.assertEqual(repair.proposed_reviewed_catalogue_move(mixed,d,None,cfg)[0]["target"],dest["_id"])
+            self.assertIsNone(repair.proposed_reviewed_catalogue_move({**mixed,"n":3},d,None,cfg)[0])
+            self.assertIsNone(repair.proposed_reviewed_catalogue_move(mixed,{**d,"n":"@Mj_Hevc Another Film (2013).mkv"},None,cfg)[0])
+        db=SimpleNamespace(films=ScanColl(sources+targets),files=ScanColl(docs),skips=ScanColl(),settings=ScanColl())
+        ctx=SimpleNamespace(store=SimpleNamespace(db=db),index=FilmIndex(),catalogue_lock=asyncio.Lock(),
+                            variant_cache=SimpleNamespace(invalidate=lambda _:None),filmrepair_stop=False)
+        with patch.dict(sys.modules,{"handlers":SimpleNamespace(_edit=AsyncMock())}):
+            plan=await repair.preview(ctx,None,cfg,{},None,scope=repair.REVIEWED_SCOPE)
+            self.assertEqual((plan["proposed"],plan["checked"],plan["group_count"]),(7,6,6))
+            groups=[await repair.get_group(db,plan,i) for i in range(plan["group_count"])]
+            group=next(g for g in groups if g["source"]["_id"]==mixed["_id"])
+            self.assertIsNone(group["redirect"])
+            self.assertTrue(group["all_files"])
+            self.assertEqual(len({a["target"] for a in group["actions"]}),2)
+            plan["status"]="applying"
+            await repair.run_apply(ctx,None,plan,cfg,None)
+            self.assertEqual((plan["applied"],plan["held"]),(7,0))
+            self.assertIsNone(ctx.index.get(mixed["_id"]))
+            self.assertEqual(ctx.index.resolve(mixed["_id"]),mixed["_id"])
