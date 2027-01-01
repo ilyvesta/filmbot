@@ -69,3 +69,17 @@ class FollowupUploaderTests(unittest.TestCase):
         self.assertEqual(normalize(parse_filename("HN_Grahanam_700MB.mkv").title),"hn grahanam")
         self.assertEqual(normalize(parse_filename("HN.2021.720p.mkv").title),"hn")
         self.assertEqual(normalize(parse_filename("HN_2021.mkv").title),"hn")
+
+class DragonBallEpisodeTests(unittest.TestCase):
+    def test_observed_episode_forms_not_movies(self):
+        for raw in ("αηιмє ¢нαηηєℓ 001. Dragon Ball Super.mp4",
+                    "Αηιмє ¢нαηηєℓ 106 Dragon Ball Super.mp4 Eng.mkv",
+                    "[HorribleSubs] Dragon Ball Super - 69 [480p].mkv",
+                    "Dragon Ball Super Episod 41.mp4",
+                    "Dragon Ball HEROES - 10 [720p] Eng Subbed.mp4",
+                    "Dragon_Ball_z_episode_1_and_2_in_Tamil_Uploaded_by_@Tamilcar.mkv"):
+            self.assertEqual(parse_filename(raw).kind,"series",raw)
+        for raw in ("Dragon Ball Super: Broly (2018).mkv","Dragon Ball Z Movie 13 Wrath of the Dragon.mkv",
+                    "Dragon Ball Z Super Android 13 1992.mkv","Dragon Ball Super Super Hero 2022.mkv",
+                    "αηιмє ¢нαηηєℓ 001 Dragon Ball Super Broly.mp4"):
+            self.assertEqual(parse_filename(raw).kind,"movie",raw)

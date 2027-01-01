@@ -3026,8 +3026,8 @@ async def _rebuild_search_index(ctx: Ctx) -> None:
             batch = []
     if batch:
         await asyncio.to_thread(fresh.add_films, batch)
-    from catalogue_visibility import load_rules
-    fresh.set_visibility_rules(load_rules(), lambda: ctx.title_locks)
+    from catalogue_visibility import load_rules, load_nonfilm_rules
+    fresh.set_visibility_rules(load_rules(), lambda: ctx.title_locks, load_nonfilm_rules())
     ctx.index = fresh
     ctx.store.public_hidden_ids = fresh.hidden_ids
 

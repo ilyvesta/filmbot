@@ -19,3 +19,14 @@ def load_rules(path=None):
     if any(r["target"] in ids for r in rows):
         raise ValueError("Excluded canonical target")
     return {r["source"]:r for r in rows}
+
+def load_nonfilm_rules(path=None):
+    rows=json.loads(Path(path or Path(__file__).with_name("catalogue-nonfilm.json")).read_text())
+    out={}
+    for r in rows:
+        if (not re.fullmatch(r"[0-9a-f]{10}",r["source"]) or r["source"] in out
+                or not r.get("title") or (r["year"] is not None and type(r["year"]) is not int)
+                or type(r.get("max_source_files")) is not int or r["max_source_files"]<1):
+            raise ValueError("Invalid non-film exclusion")
+        out[r["source"]]=r
+    return out

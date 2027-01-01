@@ -44,3 +44,19 @@ class CatalogueVisibility(unittest.TestCase):
         self.assertTrue(all(type(r.get('max_source_files')) is int and r['max_source_files']>0 for r in rules.values()))
 
 if __name__=='__main__':unittest.main()
+
+class NonfilmVisibility(unittest.TestCase):
+    def test_dragon_ball_episode_hidden_without_redirect_and_growth_restored(self):
+        from catalogue_visibility import load_nonfilm_rules
+        rules=load_nonfilm_rules();r=next(v for v in rules.values() if v['title']=='Dragon Ball Super 86')
+        ix=FilmIndex()
+        ix.add_films([(r['title'],r['year'],r['max_source_files'],0,(),r['source'])])
+        movie=ix.add_film('Dragon Ball Super Broly',2018,file_count=26)
+        ix.set_visibility_rules({},nonfilm=rules)
+        self.assertTrue(ix.is_suppressed(r['source']))
+        self.assertNotIn(r['source'],[x.film.id for x in ix.search('Dragon Ball').hits])
+        self.assertNotIn(r['source'],[x.film.id for x in ix.search(r['title']).hits])
+        self.assertEqual(ix.get(r['source'],include_hidden=True).id,r['source'])
+        self.assertIsNotNone(ix.get(movie.id))
+        ix.refresh_film(r['source'],r['title'],r['year'],r['max_source_files']+1,0,())
+        self.assertFalse(ix.is_suppressed(r['source']))

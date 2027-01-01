@@ -48,3 +48,16 @@ Held technical-only identities without an unambiguous historical redirect,
 series episode files, insufficient target groups, undated evidence, and
 A Quiet Place Part 2 / Part II pending canonical family review. These were
 not deleted or redirected. Film and website manifests must remain identical.
+
+## Dragon Ball film discovery audit
+
+253 live matching title identities / 351 file metadata records. 185 identities
+were confirmed to hold numbered episodes using complete group evidence, plus
+three text-only franchise listings. Exact title/year/source-count guarded
+non-film exclusions are read-only, separate from the move manifest, and reopen
+on count growth or identity change. No episode file is deleted, merged into a
+movie, redirected, or migrated across bots. Future observed episode filenames
+are classified as series; numbered theatrical movie names remain films.
+One fully dated Dragon Ball Evolution variant is ready to consolidate into
+Dragonball Evolution (2009). Regional-year, undated movie-number variants and
+uncertain specials were held, not guessed.

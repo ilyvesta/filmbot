@@ -60,6 +60,16 @@
     "max_source_files": 3
   },
   {
+    "source": "00a5b0865a",
+    "title": "Dragon Ball Evolution",
+    "year": 2009,
+    "target": "bae8f4e373",
+    "target_title": "Dragonball Evolution",
+    "target_year": 2009,
+    "reason": "explicit dated same film and existing corroborating video destination",
+    "max_source_files": 1
+  },
+  {
     "source": "00b1c8130b",
     "title": "1569418555 1 The Shawshank Redemption",
     "year": null,

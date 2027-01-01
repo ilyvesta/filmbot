@@ -355,7 +355,37 @@ _M_HJ_SERIES_HEADER = re.compile(r"(?i)^\s*M\.HJ\.+")
 _KNOWN_EP = re.compile(r"(?i)(?<![A-Za-z0-9])E\d{1,4}(?![A-Za-z0-9])")
 _SINGLE_KNOWN_EP = re.compile(r"(?i)(?<![A-Za-z0-9])E([1-9])(?![A-Za-z0-9])")
 
+# Observed Dragon Ball episode release families, not numbered theatrical movies.
+_DB_SUPER_HEAD = re.compile(r"(?i)^\s*αηιмє[ _]+¢нαηηєℓ[ ._-]+(\d{1,3})[ ._-]+dragon[ ._-]*ball[ ._-]+super(?=[ ._-])")
+_DB_SUPER_EP = re.compile(r"(?i)^\s*(?:\[HorribleSubs\][ ._-]+)?dragon[ ._-]*ball[ ._-]+super[ ._-]+(?:(?:episode|episod)[ ._-]+)?(\d{1,3})(?=[ ._\[(\-]|$)")
+_DB_HEROES_EP = re.compile(r"(?i)^\s*dragon[ ._-]*ball[ ._-]+heroes[ ._-]+(\d{1,3})(?=[ ._\[(\-]|$)")
+_DB_Z_EP = re.compile(r"(?i)^\s*dragon[ ._-]*ball[ ._-]+z[ ._-]+episode[ ._-]+(\d{1,3})(?=[ ._\[(\-]|$)")
+
+def dragon_episode_name(raw):
+    for name,pattern,limit in (("Dragon Ball Super",_DB_SUPER_HEAD,131),
+                               ("Dragon Ball Super",_DB_SUPER_EP,131),
+                               ("Dragon Ball Heroes",_DB_HEROES_EP,999),
+                               ("Dragon Ball Z",_DB_Z_EP,291)):
+        m=pattern.match(raw or "")
+        if m and 1<=int(m[1])<=limit:
+            rest=raw[m.end():]
+            # Only observed episode tails, not a numbered movie subtitle or year.
+            if pattern is _DB_SUPER_HEAD and not re.fullmatch(r"(?i)[ ._-]*(?:(?:mp4|mkv)[ ._-]*)?(?:eng(?:[ ._-]+sub)?[ ._-]*)?\.(?:mp4|mkv|avi)",rest):
+                continue
+            if pattern in (_DB_SUPER_EP,_DB_HEROES_EP) and not re.match(r"(?i)^[ ._-]*(?:\.(?:mp4|mkv)$|(?:mp4|mkv)$|\[\d{3,4}p\]|\(\d{3,4}p\))",rest):
+                continue
+            ext=raw.rsplit(".",1)[-1].casefold()
+            if ext in VIDEO_EXTS|SUB_EXTS:
+                if pattern is _DB_Z_EP:
+                    tail=re.match(r"(?i)^[ ._-]+and[ ._-]+(\d{1,3})(?=[ ._-])",rest)
+                    if tail and int(m[1])<=int(tail[1])<=limit:
+                        return f"{name} E{int(m[1]):03d}-E{int(tail[1]):03d}"+rest[tail.end():]
+                return f"{name} E{int(m[1]):03d}"+rest
+    return None
+
 def reviewed_series_filename(raw):
+    dragon=dragon_episode_name(raw)
+    if dragon:return dragon
     m=_REVIEWED_SERIES_HEADER.match(raw or "")
     mhj = _M_HJ_SERIES_HEADER.match(raw or "") if not m else None
     m=m or mhj

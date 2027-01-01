@@ -47,6 +47,7 @@ def reviewed_year_alias(title, year):
 # Explicit alternate titles reviewed against dated existing film identities.
 # Do not generalize numeric sequels, Roman numerals, or missing articles.
 _EXACT_DATED_ALIASES = {
+    ("dragon ball evolution",2009):"Dragonball Evolution",
     # Five independently verified provider-ID aliases, with dated video evidence.
     ("forrestgump",1994):"Forrest Gump",
     ("one flew over the cuckoo s nest",1975):"One Flew Over The Cuckoos Nest",

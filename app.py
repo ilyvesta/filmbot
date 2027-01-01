@@ -29,8 +29,8 @@ async def load_index(ctx: Ctx) -> None:
                 batch = []
         if batch:
             total += await asyncio.to_thread(ctx.index.add_films, batch)
-        from catalogue_visibility import load_rules
-        ctx.index.set_visibility_rules(load_rules(), lambda: ctx.title_locks)
+        from catalogue_visibility import load_rules, load_nonfilm_rules
+        ctx.index.set_visibility_rules(load_rules(), lambda: ctx.title_locks, load_nonfilm_rules())
         ctx.store.public_hidden_ids = ctx.index.hidden_ids
         log.info("reviewed catalogue exclusions active: %s", len(ctx.index.hidden_ids()))
         ctx.banned = await ctx.store.banned_ids()
