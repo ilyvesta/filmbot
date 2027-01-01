@@ -17,3 +17,18 @@ The engine scans exactly the reviewed manifest IDs, checks the current source ti
 Review the exact token and group pages before approval. Apply uses the existing journal, current source fingerprint and destination checks. An unchanged, fully moved group can retire its empty identity with a preserved redirect; no Telegram media is deleted and no same-size deduplication is performed. Any partial or changed group is not retired. If the deployment or manifest changes, discard the stale preview and generate a new one.
 
 Keep `multipart-archives` separate, since those files require different archive-volume evidence. Do not run both previews concurrently. The previously staged archive fix is not executed by this scope.
+
+## Enriched-title follow-up
+
+Read-only snapshot: 1,068 matched movie titles, five duplicate provider-ID pairs.
+133 deliberately scattered/low-count identities checked in MongoDB (432 sampled
+file-metadata rows). All sampled title/year pairs agreed with their D1 entry;
+one confirmed mixed uploader identity did **not** agree with its file evidence.
+The identity `Mj (2013)` contains Krrish 3 and Percy Jackson Sea of Monsters.
+Both dated targets have more than 10 files and corroborating video filenames.
+The consolidated preview rechecks both files, caps the source at two records,
+and will never create a redirect from the mixed identity. Five already-reviewed
+provider aliases now have exact dated parser mappings, including a narrowly
+scoped independent-caption check for OM Operation Mole. Two explicit uploader
+handles identified in otherwise correct source groups were also added; bare
+words are not stripped. No live catalogue changes were made in this follow-up.

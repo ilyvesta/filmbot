@@ -1,5 +1,6 @@
 import unittest
 from parse import parse_filename
+from normalize import normalize
 
 
 class JanuaryParserAudit(unittest.TestCase):
@@ -44,3 +45,13 @@ class JanuaryParserAudit(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class EnrichedUploaderPrefixTests(unittest.TestCase):
+    def test_two_observed_tagged_prefixes(self):
+        for raw,title,year in [
+            ("@mfmixgujarati_A_Christmas_carol_2009_BRRip_gujarati_english.mkv","A Christmas Carol",2009),
+            ("@mxg00_Cloudy_with_a_Chance_of_Meatballs_2_2013_.mkv","Cloudy with a Chance of Meatballs 2",2013),
+        ]:
+            p=parse_filename(raw)
+            self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+        self.assertEqual(normalize(parse_filename("MFMixGujarati.2020.720p.mkv").title),"mfmixgujarati")

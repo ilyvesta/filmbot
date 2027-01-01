@@ -39,6 +39,10 @@ def fingerprint(cfg, mappings):
 TARGETED_SCOPES=("aliases","timestamps","promos","targeted")
 IDENTITY_SCOPE="identity-evidence"
 REVIEWED_SCOPE="reviewed-catalogue"
+# Confirmed mixed uploader-only identity. Never redirect it to one film.
+REVIEWED_MIXED_SOURCE="0f5fcacb2d"
+REVIEWED_MIXED_TARGETS={"3d47a41ba6":"Krrish 3","daebb24f64":"Percy Jackson Sea Of Monsters"}
+REVIEWED_ALIAS_CAPTION_SOURCE="87305ca0e8"
 MULTIPART_SCOPE="multipart-archives"
 MULTIPART_QUERY=r" part[0-9]+$"
 PREFIX_SCOPE="prefix-audit"
@@ -285,6 +289,8 @@ def verbatim_filename_caption(raw,caption):
 
 def proposed_reviewed_catalogue_move(source,doc,rule,cfg):
     """A suppression mapping is not by itself move authority. Reprove every file."""
+    if source.get("_id")==REVIEWED_MIXED_SOURCE:
+        return proposed_reviewed_mixed_move(source,doc,cfg)
     if (not rule or source.get("locked") or source.get("_id")!=rule["source"]
             or source.get("t")!=rule["title"] or source.get("y")!=rule["year"]
             or not 0<source.get("n",0)<=rule.get("max_source_files",0)
@@ -298,9 +304,35 @@ def proposed_reviewed_catalogue_move(source,doc,rule,cfg):
             or p.year!=rule["target_year"] or film_id(normalize(p.title),p.year)!=rule["target"]):
         return None,"reviewed_filename_disagrees"
     if doc.get("cap") and not verbatim_filename_caption(raw,doc["cap"]) and not matching_followup_caption(raw,p,doc["cap"],cfg):
-        return None,"reviewed_caption_disagrees"
+        if source["_id"]!=REVIEWED_ALIAS_CAPTION_SOURCE or len(str(doc["cap"]))>2048 or "\n" in doc["cap"] or "\r" in doc["cap"]:
+            return None,"reviewed_caption_disagrees"
+        alt=parse_filename(doc["cap"],promos=cfg.get("custom_promos") or [],rules=cfg.get("parser_rules"))
+        if alt.kind!="movie" or alt.year!=p.year or normalize(alt.title)!=normalize(p.title):
+            return None,"reviewed_caption_disagrees"
     return {"uid":doc["_id"],"digest":source_digest([doc]),"target":rule["target"],
             "title":rule["target_title"],"year":rule["target_year"],"require_existing":True,
+            "require_video_evidence":True,"min_target_files":10},None
+
+def proposed_reviewed_mixed_move(source,doc,cfg):
+    """Two confirmed uploader-prefix mistakes; only dated, known destinations."""
+    if (source.get("_id")!=REVIEWED_MIXED_SOURCE or source.get("t")!="Mj"
+            or source.get("y")!=2013 or source.get("locked") or not 0<source.get("n",0)<=2
+            or doc.get("f")!=REVIEWED_MIXED_SOURCE):
+        return None,"reviewed_source_changed"
+    raw=doc.get("n") or ""
+    if not re.match(r"^@Mj_Hevc[ ]+",raw,re.I):
+        return None,"reviewed_filename_disagrees"
+    p=parse_filename(raw,promos=cfg.get("custom_promos") or [],rules=cfg.get("parser_rules"))
+    target=film_id(normalize(p.title),p.year)
+    ext=str(doc.get("x") or "").lower()
+    if (p.kind!="movie" or p.year!=2013 or target not in REVIEWED_MIXED_TARGETS
+            or ext not in VIDEO_EXTS or ext!=(p.ext or "").lower()
+            or normalize(p.title)!=normalize(REVIEWED_MIXED_TARGETS[target])):
+        return None,"reviewed_filename_disagrees"
+    if doc.get("cap") and not verbatim_filename_caption(raw,doc["cap"]):
+        return None,"reviewed_caption_disagrees"
+    return {"uid":doc["_id"],"digest":source_digest([doc]),"target":target,
+            "title":REVIEWED_MIXED_TARGETS[target],"year":2013,"require_existing":True,
             "require_video_evidence":True,"min_target_files":10},None
 
 def proposed_prefix_move(source,doc,cfg):
@@ -588,7 +620,7 @@ async def preview(ctx,client,cfg,mappings,status,plan=None,scope=None,source_ids
         if subset:
             query["_id"]={"$in":identity_sources(plan.get("source_ids")),**query.get("_id",{})}
         elif reviewed_only:
-            query["_id"]={"$in":list(reviewed_rules),**query.get("_id",{})}
+            query["_id"]={"$in":[*reviewed_rules,REVIEWED_MIXED_SOURCE],**query.get("_id",{})}
         elif multipart_only:
             query["t"]={"$regex":MULTIPART_QUERY,"$options":"i"}
             query["y"]=None
@@ -699,12 +731,12 @@ async def preview(ctx,client,cfg,mappings,status,plan=None,scope=None,source_ids
                             if not await target_valid(db,action,require_existing=action.get("require_existing",False)):
                                 hold("target_conflict"); continue
                             found.append(action)
-                        if strict_group and found and (len(found)!=len(files) or len({a["target"] for a in found})!=1 or (reviewed_only and not any(str(d.get("x") or "").lower() in VIDEO_EXTS for d in files))):
+                        if strict_group and found and (len(found)!=len(files) or (len({a["target"] for a in found})!=1 and not (reviewed_only and sid==REVIEWED_MIXED_SOURCE)) or (reviewed_only and not any(str(d.get("x") or "").lower() in VIDEO_EXTS for d in files))):
                             hold("incomplete_or_disagreeing_source",len(found)); found=[]
                         if found:
                             await plan_group(db,plan,{"source":{"_id":sid,"t":source["t"],"y":source.get("y")},
                                 "digest":source_digest(files),"actions":found,
-                                "redirect":found[0]["target"] if strict_group else None if placeholder and any(a.get("require_video_evidence") for a in found) else redirect_destination(source,files,found,mapping,cfg.get("custom_promos") or []),
+                                "redirect":None if reviewed_only and sid==REVIEWED_MIXED_SOURCE else found[0]["target"] if strict_group else None if placeholder and any(a.get("require_video_evidence") for a in found) else redirect_destination(source,files,found,mapping,cfg.get("custom_promos") or []),
                                 "all_files":len(found)==len(files)})
             plan["cursor"]=sid
             if plan["group_count"] != committed_groups:
