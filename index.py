@@ -398,7 +398,13 @@ class FilmIndex:
         def put(row, score: float, match: str) -> None:
             film = Film(*row)
             if self.is_suppressed(film.id):
-                return
+                # A literal reviewed alias should still find the surviving film.
+                # Do not broaden fuzzy/prefix matches or alter stored direct links.
+                if match != "exact":
+                    return
+                film = self.get(self._visibility_rules[film.id]["target"])
+                if film is None:
+                    return
             if film.id not in out or out[film.id][1] < score:
                 out[film.id] = (film, score, match)
 
