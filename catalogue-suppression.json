@@ -781,5 +781,50 @@
     "target_title": "The Shawshank Redemption",
     "target_year": 1994,
     "reason": "reviewed alias or malformed title"
+  },
+  {
+    "source": "548b9b5f01",
+    "title": "ForrestGump",
+    "year": 1994,
+    "target": "2ae5ef6aa7",
+    "target_title": "Forrest Gump",
+    "target_year": 1994,
+    "reason": "same verified TMDB identity and corroborating filename"
+  },
+  {
+    "source": "2ecc0681d9",
+    "title": "One Flew Over the Cuckoo s Nest",
+    "year": 1975,
+    "target": "27ede7aca2",
+    "target_title": "One Flew Over The Cuckoos Nest",
+    "target_year": 1975,
+    "reason": "same verified TMDB identity and corroborating filename"
+  },
+  {
+    "source": "d9b4ad1c32",
+    "title": "X-MenThe Last Stand",
+    "year": 2006,
+    "target": "25d48dd5ed",
+    "target_title": "X Men The Last Stand",
+    "target_year": 2006,
+    "reason": "same verified TMDB identity and corroborating filename"
+  },
+  {
+    "source": "e1a035fbb1",
+    "title": "X-MenDays of Future Past",
+    "year": 2014,
+    "target": "3480140483",
+    "target_title": "X-Men Days of Future Past",
+    "target_year": 2014,
+    "reason": "same verified TMDB identity and corroborating filename"
+  },
+  {
+    "source": "87305ca0e8",
+    "title": "OM Operation Mole",
+    "year": 2026,
+    "target": "4279bc4388",
+    "target_title": "O M-Operation Mole",
+    "target_year": 2026,
+    "reason": "same verified TMDB identity and corroborating filename"
   }
 ]
