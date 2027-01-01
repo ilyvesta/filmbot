@@ -41,5 +41,6 @@ class CatalogueVisibility(unittest.TestCase):
         rules=load_rules()
         self.assertGreaterEqual(len(rules),80)
         self.assertTrue(all(r['target'] not in rules for r in rules.values()))
+        self.assertTrue(all(type(r.get('max_source_files')) is int and r['max_source_files']>0 for r in rules.values()))
 
 if __name__=='__main__':unittest.main()

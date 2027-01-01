@@ -1,0 +1,19 @@
+# Reviewed catalogue repair — 2027-01-01
+
+Staged only. No production writes, deployments, or repair mailbox requests were made for this audit.
+
+- 407 distinct Mongo film identities inspected (240 previously reviewed, 167 other identities) and 651 distinct source filename records.
+- 31 additional suppression mappings, covering 40 source files. Dated canonical targets had at least 10 indexed files and an independently corroborating video filename. Seven candidate mappings held, including a malformed canonical spelling (© Sky High), technical placeholders, and inadequate target evidence.
+- All 356 rules have an explicit recovery ceiling. For 24 formerly uncapped rules, use the smaller of recorded historical and current source counts. For the other 216, the complete current file inventory and exact unchanged source identity establish the baseline; earlier audited counts were not available, so historical growth cannot be inferred. No source's existing threshold was raised.
+- The website's 50-row recent suspect-pending sample returned 31 corresponding Mongo identities; 19 no longer existed in Mongo when checked. The matched sample returned no rows for the queried indicators. This is a bounded check, not a database-wide correctness claim.
+- A source-side dry replay of the currently inspected rules returned 71 candidate groups / 119 files; this is not an executable preview because older destinations and live file fingerprints must be rechecked. A source that grows beyond its ceiling remains eligible for review rather than automatic suppression; automated metadata enrichment stays blocked while its reviewed canonical target survives.
+
+## Consolidated preview after the staged bot release is running
+
+Use Telegram admin command `/filmrepair reviewed-catalogue` or GitHub Actions **Film catalogue repair** with action `preview`, scope `reviewed-catalogue`. No additional IDs are required. Do not submit a committed automatic request during the staged audit.
+
+The engine scans exactly the reviewed manifest IDs, checks the current source title/year/lock and ceiling, requires the complete file group to match the dated destination, checks extension and caption evidence, requires at least one source video and a target with at least ten files plus corroborating video evidence. Every proposed file is fingerprinted. Groups with conflicting/insufficient evidence are held intact. No new productions are created. The preview cannot change film or file records.
+
+Review the exact token and group pages before approval. Apply uses the existing journal, current source fingerprint and destination checks. An unchanged, fully moved group can retire its empty identity with a preserved redirect; no Telegram media is deleted and no same-size deduplication is performed. Any partial or changed group is not retired. If the deployment or manifest changes, discard the stale preview and generate a new one.
+
+Keep `multipart-archives` separate, since those files require different archive-volume evidence. Do not run both previews concurrently. The previously staged archive fix is not executed by this scope.

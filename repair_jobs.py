@@ -22,7 +22,7 @@ POLL_SECONDS = 15
 QUEUE_TTL = 600
 STALE_SECONDS = 300
 SCOPES = ("all", "prefix-audit", "hurt-locker", "leading-promos", "promo-followup",
-          "prominent-promos", "multipart-archives", "aliases", "timestamps", "promos", "targeted", "identity-evidence")
+          "prominent-promos", "multipart-archives", "aliases", "timestamps", "promos", "targeted", "identity-evidence", "reviewed-catalogue")
 ACTIONS = ("preview", "apply", "resume", "discard")
 
 def engine_version():
@@ -30,7 +30,7 @@ def engine_version():
     h = hashlib.sha256()
     for name in ("repair_jobs.py","film_repair.py","parse.py","film_rules.py",
                  "film_identity.py","normalize.py","release_filename.py","multipart_release.py",
-                 "targeted-movie-repairs.json","verified-movie-identities.json"):
+                 "targeted-movie-repairs.json","verified-movie-identities.json","catalogue-suppression.json","catalogue_visibility.py"):
         p = root/name
         h.update(name.encode() + b"\0" + (p.read_bytes() if p.exists() else b"missing") + b"\0")
     return h.hexdigest()

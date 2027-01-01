@@ -1,12 +1,53 @@
 [
   {
+    "source": "0036384f0b",
+    "title": "www 1TamilMV art The Fate of the Furious",
+    "year": 2017,
+    "target": "12968cd17d",
+    "target_title": "The Fate Of The Furious",
+    "target_year": 2017,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
+  },
+  {
+    "source": "0074393ea2",
+    "title": "www 1TamilMV one Aadhavan",
+    "year": 2009,
+    "target": "ccbd49f0a4",
+    "target_title": "Aadhavan",
+    "target_year": 2009,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
+  },
+  {
+    "source": "0077d60fb9",
+    "title": "www 1TamilMV one SEETHARAM BENOY",
+    "year": 2021,
+    "target": "f79367206d",
+    "target_title": "Seetharam Benoy",
+    "target_year": 2021,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 3
+  },
+  {
     "source": "008c6494a7",
     "title": "www 1TamilMV pw Black Widow",
     "year": 2021,
     "target": "3d7af53b66",
     "target_title": "Black Widow",
     "target_year": 2021,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
+  },
+  {
+    "source": "009571ee5f",
+    "title": "www TamilRockers by Harry Potter and the Order of the Phoenix",
+    "year": 2007,
+    "target": "d007aefbcf",
+    "target_title": "Harry Potter and the Order of the Phoenix",
+    "target_year": 2007,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
   },
   {
     "source": "009cc961d1",
@@ -25,7 +66,48 @@
     "target": "67e6c119a6",
     "target_title": "The Shawshank Redemption",
     "target_year": 1994,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
+  },
+  {
+    "source": "0114f64192",
+    "title": "www 1TamilMV us VAANKU",
+    "year": 2021,
+    "target": "b07c5eea3a",
+    "target_title": "Vaanku",
+    "target_year": 2021,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 3
+  },
+  {
+    "source": "0133a8c4c5",
+    "title": "www TamilBlasters me Kala",
+    "year": 2021,
+    "target": "2748980279",
+    "target_title": "Kala",
+    "target_year": 2021,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
+  },
+  {
+    "source": "014b1947e9",
+    "title": "www 1TamilMV one Friends",
+    "year": 2001,
+    "target": "d69b336210",
+    "target_title": "Friends",
+    "target_year": 2001,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
+  },
+  {
+    "source": "019002ba25",
+    "title": "www 1TamilMV one KURUTHI",
+    "year": 2021,
+    "target": "1ed29b58a5",
+    "target_title": "Kuruthi",
+    "target_year": 2021,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
   },
   {
     "source": "01fe527105",
@@ -34,7 +116,18 @@
     "target": "a114d08c12",
     "target_title": "Guardians of the Galaxy",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 5
+  },
+  {
+    "source": "027190ffd5",
+    "title": "Hello 2017720p",
+    "year": null,
+    "target": "b8135c3fc0",
+    "target_title": "Hello",
+    "target_year": 2017,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
   },
   {
     "source": "0368dd4456",
@@ -43,7 +136,8 @@
     "target": "3d7af53b66",
     "target_title": "Black Widow",
     "target_year": 2021,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "04118a430e",
@@ -52,7 +146,8 @@
     "target": "a114d08c12",
     "target_title": "Guardians of the Galaxy",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "04edf25572",
@@ -61,7 +156,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "04f65f9ac7",
@@ -70,7 +166,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "04f8cfbc2a",
@@ -89,7 +186,8 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "0598240718",
@@ -98,7 +196,8 @@
     "target": "3c25bd1ea0",
     "target_title": "Tenet",
     "target_year": 2020,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "059d5f67cf",
@@ -107,7 +206,8 @@
     "target": "67e6c119a6",
     "target_title": "The Shawshank Redemption",
     "target_year": 1994,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 4
   },
   {
     "source": "0620ac8d5b",
@@ -146,7 +246,8 @@
     "target": "debb428529",
     "target_title": "Captain America Civil War",
     "target_year": 2016,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "0978707842",
@@ -155,7 +256,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "09d44b6f0e",
@@ -174,7 +276,8 @@
     "target": "c2fdaa540a",
     "target_title": "Avengers Endgame",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "0a47e321fa",
@@ -203,7 +306,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "0c5c1e3713",
@@ -222,7 +326,8 @@
     "target": "b75f8ec24e",
     "target_title": "The Godfather Part II",
     "target_year": 1974,
-    "reason": "trailer"
+    "reason": "trailer",
+    "max_source_files": 1
   },
   {
     "source": "0d2dde8582",
@@ -231,7 +336,8 @@
     "target": "b75f8ec24e",
     "target_title": "The Godfather Part II",
     "target_year": 1974,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "0dc00ef015",
@@ -260,7 +366,8 @@
     "target": "11804f3eb0",
     "target_title": "Aquaman",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "0ed1f40007",
@@ -269,7 +376,8 @@
     "target": "67e6c119a6",
     "target_title": "The Shawshank Redemption",
     "target_year": 1994,
-    "reason": "trailer"
+    "reason": "trailer",
+    "max_source_files": 1
   },
   {
     "source": "0f38becd29",
@@ -278,7 +386,8 @@
     "target": "3d7af53b66",
     "target_title": "Black Widow",
     "target_year": 2021,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "0fb49b8185",
@@ -287,7 +396,8 @@
     "target": "67e6c119a6",
     "target_title": "The Shawshank Redemption",
     "target_year": 1994,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "101120f113",
@@ -296,7 +406,8 @@
     "target": "bf5d73db3d",
     "target_title": "The Social Network",
     "target_year": 2010,
-    "reason": "yearless duplicate"
+    "reason": "yearless duplicate",
+    "max_source_files": 2
   },
   {
     "source": "10a9d0fe7a",
@@ -305,7 +416,8 @@
     "target": "b75f8ec24e",
     "target_title": "The Godfather Part II",
     "target_year": 1974,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 7
   },
   {
     "source": "10fa7b475d",
@@ -314,7 +426,8 @@
     "target": "137569a614",
     "target_title": "Joker",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "11fb49763d",
@@ -323,7 +436,8 @@
     "target": "c2fdaa540a",
     "target_title": "Avengers Endgame",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "1224ddeb0d",
@@ -342,7 +456,8 @@
     "target": "8132e05ac9",
     "target_title": "Se7en",
     "target_year": 1995,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "157e4e7a1b",
@@ -351,7 +466,8 @@
     "target": "9d30c2ec6f",
     "target_title": "The Godfather",
     "target_year": 1972,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 3
   },
   {
     "source": "1589d9ca43",
@@ -360,7 +476,8 @@
     "target": "2bc4e6f7f4",
     "target_title": "Saving Private Ryan",
     "target_year": 1998,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "164714ec8d",
@@ -369,7 +486,8 @@
     "target": "55d61773bb",
     "target_title": "The Dark Knight",
     "target_year": 2008,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 2
   },
   {
     "source": "1761fbfbff",
@@ -378,7 +496,8 @@
     "target": "11804f3eb0",
     "target_title": "Aquaman",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "17f32172da",
@@ -397,7 +516,28 @@
     "target": "67e6c119a6",
     "target_title": "The Shawshank Redemption",
     "target_year": 1994,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 2
+  },
+  {
+    "source": "186e7b7622",
+    "title": "Escape Plan 2: Hades 2018720p",
+    "year": null,
+    "target": "c12fa1c201",
+    "target_title": "Escape Plan 2 Hades",
+    "target_year": 2018,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
+  },
+  {
+    "source": "19602db937",
+    "title": "Fantastic Beasts and Where to Find Them 2016720p",
+    "year": null,
+    "target": "8d0d246af3",
+    "target_title": "Fantastic Beasts and Where to Find Them",
+    "target_year": 2016,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
   },
   {
     "source": "1a5b6b1cdd",
@@ -406,7 +546,18 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
+  },
+  {
+    "source": "1a6d189e6a",
+    "title": "Transformers: The Last Knight 2017720p",
+    "year": null,
+    "target": "8502468d2b",
+    "target_title": "Transformers The Last Knight",
+    "target_year": 2017,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
   },
   {
     "source": "1b5f4a5fa9",
@@ -415,7 +566,8 @@
     "target": "3d7af53b66",
     "target_title": "Black Widow",
     "target_year": 2021,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "1c04c69170",
@@ -425,6 +577,16 @@
     "target_title": "The Matrix",
     "target_year": 1999,
     "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
+  },
+  {
+    "source": "1e532fa9d0",
+    "title": "Bogan 2017720p",
+    "year": null,
+    "target": "8e4ddcf0a8",
+    "target_title": "Bogan",
+    "target_year": 2017,
+    "reason": "complete source filename evidence and existing dated canonical videos",
     "max_source_files": 1
   },
   {
@@ -444,7 +606,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "2079032cd6",
@@ -453,7 +616,18 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
+  },
+  {
+    "source": "21656b64aa",
+    "title": "Jurassic World Fallen Kingdom 2018720p",
+    "year": null,
+    "target": "d29498bd90",
+    "target_title": "Jurassic World Fallen Kingdom",
+    "target_year": 2018,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
   },
   {
     "source": "21cc3ca992",
@@ -462,7 +636,8 @@
     "target": "2bc4e6f7f4",
     "target_title": "Saving Private Ryan",
     "target_year": 1998,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "224c912267",
@@ -471,7 +646,8 @@
     "target": "19f8589a4c",
     "target_title": "No Time To Die",
     "target_year": 2021,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "22c7b479e9",
@@ -480,7 +656,8 @@
     "target": "55d61773bb",
     "target_title": "The Dark Knight",
     "target_year": 2008,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "232fb9341f",
@@ -489,7 +666,8 @@
     "target": "3a987eb190",
     "target_title": "Shutter Island",
     "target_year": 2010,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "2421772b99",
@@ -498,7 +676,8 @@
     "target": "a114d08c12",
     "target_title": "Guardians of the Galaxy",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "251259fd7d",
@@ -507,7 +686,8 @@
     "target": "c2fdaa540a",
     "target_title": "Avengers Endgame",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 3
   },
   {
     "source": "25a3bdb159",
@@ -516,7 +696,8 @@
     "target": "55d61773bb",
     "target_title": "The Dark Knight",
     "target_year": 2008,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "25c4da1b44",
@@ -525,7 +706,8 @@
     "target": "8132e05ac9",
     "target_title": "Se7en",
     "target_year": 1995,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "267a88704b",
@@ -534,7 +716,8 @@
     "target": "debb428529",
     "target_title": "Captain America Civil War",
     "target_year": 2016,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "2687dee250",
@@ -553,7 +736,8 @@
     "target": "19f8589a4c",
     "target_title": "No Time To Die",
     "target_year": 2021,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "28a6f2c788",
@@ -562,7 +746,8 @@
     "target": "3a987eb190",
     "target_title": "Shutter Island",
     "target_year": 2010,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "290f1cef0b",
@@ -571,7 +756,8 @@
     "target": "2bc4e6f7f4",
     "target_title": "Saving Private Ryan",
     "target_year": 1998,
-    "reason": "trailer"
+    "reason": "trailer",
+    "max_source_files": 2
   },
   {
     "source": "297d59e76b",
@@ -580,7 +766,8 @@
     "target": "63064d2044",
     "target_title": "Doctor Strange",
     "target_year": 2016,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "2a63bfa24e",
@@ -589,7 +776,8 @@
     "target": "9d30c2ec6f",
     "target_title": "The Godfather",
     "target_year": 1972,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 3
   },
   {
     "source": "2ae51331a8",
@@ -598,7 +786,8 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "2b3b978b46",
@@ -617,7 +806,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "2c8f88f555",
@@ -626,7 +816,18 @@
     "target": "67e6c119a6",
     "target_title": "The Shawshank Redemption",
     "target_year": 1994,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
+  },
+  {
+    "source": "2dbbc172e0",
+    "title": "How to Train Your Dragon The Hidden World 2019720p",
+    "year": null,
+    "target": "5d14227126",
+    "target_title": "How To Train Your Dragon The Hidden World",
+    "target_year": 2019,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
   },
   {
     "source": "2ecc0681d9",
@@ -635,7 +836,8 @@
     "target": "27ede7aca2",
     "target_title": "One Flew Over The Cuckoos Nest",
     "target_year": 1975,
-    "reason": "same verified TMDB identity and corroborating filename"
+    "reason": "same verified TMDB identity and corroborating filename",
+    "max_source_files": 1
   },
   {
     "source": "2f37163465",
@@ -644,7 +846,8 @@
     "target": "3d7af53b66",
     "target_title": "Black Widow",
     "target_year": 2021,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "2fcf383c96",
@@ -654,6 +857,26 @@
     "target_title": "Back to the Future",
     "target_year": 1985,
     "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
+  },
+  {
+    "source": "30156cc036",
+    "title": "Deadpool 2 2018720p",
+    "year": null,
+    "target": "2301bdd3fa",
+    "target_title": "Deadpool 2",
+    "target_year": 2018,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
+  },
+  {
+    "source": "308d8c158d",
+    "title": "Agent Cody Banks 2 Destination London 2004720p",
+    "year": null,
+    "target": "078540cb07",
+    "target_title": "Agent Cody Banks 2: Destination London",
+    "target_year": 2004,
+    "reason": "complete source filename evidence and existing dated canonical videos",
     "max_source_files": 1
   },
   {
@@ -683,7 +906,8 @@
     "target": "63064d2044",
     "target_title": "Doctor Strange",
     "target_year": 2016,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 3
   },
   {
     "source": "34336505e3",
@@ -692,7 +916,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "35925cbbf6",
@@ -711,7 +936,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "361fa11e9d",
@@ -720,7 +946,8 @@
     "target": "a114d08c12",
     "target_title": "Guardians of the Galaxy",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "364468ab37",
@@ -729,7 +956,18 @@
     "target": "3842d1f3e3",
     "target_title": "The Dark Knight Rises",
     "target_year": 2012,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 2
+  },
+  {
+    "source": "368cafd9b6",
+    "title": "Transformers 2007720p",
+    "year": null,
+    "target": "6e362639d1",
+    "target_title": "Transformers",
+    "target_year": 2007,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
   },
   {
     "source": "369889510e",
@@ -738,7 +976,8 @@
     "target": "bb6d7e2ae0",
     "target_title": "The Godfather Part III",
     "target_year": 1990,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "370525f5b4",
@@ -747,7 +986,8 @@
     "target": "bf5d73db3d",
     "target_title": "The Social Network",
     "target_year": 2010,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "379cca0989",
@@ -766,7 +1006,8 @@
     "target": "c2fdaa540a",
     "target_title": "Avengers Endgame",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "3978dd00ba",
@@ -785,7 +1026,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "3cf24bcf38",
@@ -794,7 +1036,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "3da2dfcffe",
@@ -833,7 +1076,8 @@
     "target": "45d3192a3c",
     "target_title": "Inception",
     "target_year": 2010,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "3f3fe94eb3",
@@ -842,7 +1086,8 @@
     "target": "2c218906bc",
     "target_title": "A Quiet Place",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "3fe01fb613",
@@ -851,7 +1096,8 @@
     "target": "3d7af53b66",
     "target_title": "Black Widow",
     "target_year": 2021,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "3fff2e1e19",
@@ -860,7 +1106,8 @@
     "target": "63064d2044",
     "target_title": "Doctor Strange",
     "target_year": 2016,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "4174108c24",
@@ -879,7 +1126,8 @@
     "target": "bb6d7e2ae0",
     "target_title": "The Godfather Part III",
     "target_year": 1990,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "440f78227b",
@@ -892,13 +1140,24 @@
     "max_source_files": 3
   },
   {
+    "source": "443812b507",
+    "title": "Extraction 2020720p",
+    "year": null,
+    "target": "3024c00b69",
+    "target_title": "Extraction",
+    "target_year": 2020,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
+  },
+  {
     "source": "4542e9dcc9",
     "title": "Dubbed Doctor Strange",
     "year": 2016,
     "target": "63064d2044",
     "target_title": "Doctor Strange",
     "target_year": 2016,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 4
   },
   {
     "source": "461999fce1",
@@ -907,7 +1166,8 @@
     "target": "19f8589a4c",
     "target_title": "No Time To Die",
     "target_year": 2021,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "480ea1be33",
@@ -926,7 +1186,8 @@
     "target": "dc6dce9301",
     "target_title": "Parasite",
     "target_year": 2019,
-    "reason": "sample verified by source filename"
+    "reason": "sample verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "485582b836",
@@ -945,7 +1206,8 @@
     "target": "3a987eb190",
     "target_title": "Shutter Island",
     "target_year": 2010,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "48b4298c0e",
@@ -954,7 +1216,8 @@
     "target": "724783bbb6",
     "target_title": "The Wolf of Wall Street",
     "target_year": 2013,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "48c81a7281",
@@ -963,7 +1226,18 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
+  },
+  {
+    "source": "49672cde2c",
+    "title": "Of Chucky",
+    "year": 2017,
+    "target": "90f555c3aa",
+    "target_title": "Cult Of Chucky",
+    "target_year": 2017,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 4
   },
   {
     "source": "499f1c6c26",
@@ -972,7 +1246,8 @@
     "target": "2c218906bc",
     "target_title": "A Quiet Place",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "4a1114b33e",
@@ -1001,7 +1276,8 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "4cb7aa44e5",
@@ -1040,7 +1316,8 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "51285d4e6a",
@@ -1049,7 +1326,8 @@
     "target": "5de5bde53c",
     "target_title": "Titanic",
     "target_year": 1997,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "515f07c71f",
@@ -1058,7 +1336,8 @@
     "target": "724783bbb6",
     "target_title": "The Wolf of Wall Street",
     "target_year": 2013,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "517742e28e",
@@ -1067,7 +1346,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "525e13417b",
@@ -1086,7 +1366,8 @@
     "target": "9d30c2ec6f",
     "target_title": "The Godfather",
     "target_year": 1972,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 10
   },
   {
     "source": "548b9b5f01",
@@ -1095,7 +1376,8 @@
     "target": "2ae5ef6aa7",
     "target_title": "Forrest Gump",
     "target_year": 1994,
-    "reason": "same verified TMDB identity and corroborating filename"
+    "reason": "same verified TMDB identity and corroborating filename",
+    "max_source_files": 1
   },
   {
     "source": "558dfe00c4",
@@ -1104,7 +1386,8 @@
     "target": "3363ce4083",
     "target_title": "John Wick",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 10
   },
   {
     "source": "57cc083502",
@@ -1113,7 +1396,8 @@
     "target": "8132e05ac9",
     "target_title": "Se7en",
     "target_year": 1995,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "58811204c2",
@@ -1122,7 +1406,8 @@
     "target": "3363ce4083",
     "target_title": "John Wick",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "58fb0d6e47",
@@ -1131,7 +1416,18 @@
     "target": "5de5bde53c",
     "target_title": "Titanic",
     "target_year": 1997,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
+  },
+  {
+    "source": "591e6a3b1e",
+    "title": "Nerkonda Paarvai 2019720p",
+    "year": null,
+    "target": "42c39cefb1",
+    "target_title": "Nerkonda Paarvai",
+    "target_year": 2019,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
   },
   {
     "source": "5a17717729",
@@ -1154,13 +1450,34 @@
     "max_source_files": 1
   },
   {
+    "source": "5c1178d3d9",
+    "title": "Resident Evil: The Final Chapter 2016720p",
+    "year": null,
+    "target": "6026f7b408",
+    "target_title": "Resident Evil The Final Chapter",
+    "target_year": 2016,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
+  },
+  {
     "source": "5c562f59b3",
     "title": "MoviezzClub Avengers Endgame",
     "year": 2019,
     "target": "c2fdaa540a",
     "target_title": "Avengers Endgame",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 3
+  },
+  {
+    "source": "5cfde88c0e",
+    "title": "John Wick Chapter 2 2017720p",
+    "year": null,
+    "target": "8744e51d97",
+    "target_title": "John Wick Chapter 2",
+    "target_year": 2017,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
   },
   {
     "source": "5d3bea7689",
@@ -1189,7 +1506,8 @@
     "target": "63064d2044",
     "target_title": "Doctor Strange",
     "target_year": 2016,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "5f38e0df58",
@@ -1198,7 +1516,8 @@
     "target": "2c218906bc",
     "target_title": "A Quiet Place",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "60894f3b3b",
@@ -1207,7 +1526,18 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
+  },
+  {
+    "source": "612794fa42",
+    "title": "Deadpool 2016720p",
+    "year": null,
+    "target": "289fbadd28",
+    "target_title": "Deadpool",
+    "target_year": 2016,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
   },
   {
     "source": "6435187226",
@@ -1216,7 +1546,18 @@
     "target": "3d7af53b66",
     "target_title": "Black Widow",
     "target_year": 2021,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
+  },
+  {
+    "source": "64d68b2c6a",
+    "title": "Aladdin 2019720p",
+    "year": null,
+    "target": "4d821507cf",
+    "target_title": "Aladdin",
+    "target_year": 2019,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
   },
   {
     "source": "6553be238a",
@@ -1225,7 +1566,8 @@
     "target": "c2fdaa540a",
     "target_title": "Avengers Endgame",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "6561ae5573",
@@ -1234,7 +1576,8 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "65822d456d",
@@ -1243,7 +1586,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "658cb1fd3e",
@@ -1252,7 +1596,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "67ee699432",
@@ -1271,7 +1616,8 @@
     "target": "63064d2044",
     "target_title": "Doctor Strange",
     "target_year": 2016,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 11
   },
   {
     "source": "6976340fed",
@@ -1290,7 +1636,8 @@
     "target": "2bc4e6f7f4",
     "target_title": "Saving Private Ryan",
     "target_year": 1998,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "6b4644054d",
@@ -1309,7 +1656,8 @@
     "target": "11804f3eb0",
     "target_title": "Aquaman",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "6f02532d21",
@@ -1318,7 +1666,8 @@
     "target": "0f7647c134",
     "target_title": "John Wick:Chapter 3-Parabellum",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 3
   },
   {
     "source": "6fd8dfa372",
@@ -1327,7 +1676,8 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "706dc0841c",
@@ -1356,7 +1706,8 @@
     "target": "3c25bd1ea0",
     "target_title": "Tenet",
     "target_year": 2020,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "71849b42e9",
@@ -1365,7 +1716,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "71c5dbcae0",
@@ -1374,7 +1726,28 @@
     "target": "724783bbb6",
     "target_title": "The Wolf of Wall Street",
     "target_year": 2013,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
+  },
+  {
+    "source": "71f1bc25fd",
+    "title": "MoviezzClub Jack Reacher Never Go Back",
+    "year": 2016,
+    "target": "86e0eac263",
+    "target_title": "Jack Reacher Never Go Back",
+    "target_year": 2016,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
+  },
+  {
+    "source": "72a3575627",
+    "title": "How to Train Your Dragon 2 2014720p",
+    "year": null,
+    "target": "834d45bd86",
+    "target_title": "How To Train Your Dragon 2",
+    "target_year": 2014,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
   },
   {
     "source": "74d2f52079",
@@ -1383,7 +1756,8 @@
     "target": "3363ce4083",
     "target_title": "John Wick",
     "target_year": 2014,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "74f26bc8b8",
@@ -1402,7 +1776,8 @@
     "target": "dc6dce9301",
     "target_title": "Parasite",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "75ac91428f",
@@ -1415,13 +1790,24 @@
     "max_source_files": 3
   },
   {
+    "source": "75d375c034",
+    "title": "Spider Man Into the Spider Verse 2018720p",
+    "year": null,
+    "target": "52a9957ca3",
+    "target_title": "Spider Man Into the Spider Verse",
+    "target_year": 2018,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
+  },
+  {
     "source": "76202429a8",
     "title": "SKS Aquaman 2018720p",
     "year": null,
     "target": "11804f3eb0",
     "target_title": "Aquaman",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "774dc91c86",
@@ -1430,7 +1816,8 @@
     "target": "bf5d73db3d",
     "target_title": "The Social Network",
     "target_year": 2010,
-    "reason": "trailer"
+    "reason": "trailer",
+    "max_source_files": 1
   },
   {
     "source": "77ec04e29f",
@@ -1439,7 +1826,8 @@
     "target": "2bc4e6f7f4",
     "target_title": "Saving Private Ryan",
     "target_year": 1998,
-    "reason": "yearless duplicate"
+    "reason": "yearless duplicate",
+    "max_source_files": 1
   },
   {
     "source": "783ef2fc7b",
@@ -1448,7 +1836,8 @@
     "target": "55d61773bb",
     "target_title": "The Dark Knight",
     "target_year": 2008,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 2
   },
   {
     "source": "787a4bb6f5",
@@ -1457,7 +1846,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "78b63e6b43",
@@ -1476,7 +1866,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "7b50b25b79",
@@ -1485,7 +1876,8 @@
     "target": "67e6c119a6",
     "target_title": "The Shawshank Redemption",
     "target_year": 1994,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "7bbd7247dd",
@@ -1494,7 +1886,8 @@
     "target": "b75f8ec24e",
     "target_title": "The Godfather Part II",
     "target_year": 1974,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 2
   },
   {
     "source": "7be1b7567e",
@@ -1503,7 +1896,8 @@
     "target": "3363ce4083",
     "target_title": "John Wick",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "7c014bd2ce",
@@ -1512,7 +1906,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "7dfcb6ee96",
@@ -1531,7 +1926,8 @@
     "target": "c2fdaa540a",
     "target_title": "Avengers Endgame",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "833ba8d1dc",
@@ -1540,7 +1936,8 @@
     "target": "3842d1f3e3",
     "target_title": "The Dark Knight Rises",
     "target_year": 2012,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "840e4bf326",
@@ -1549,7 +1946,8 @@
     "target": "55d61773bb",
     "target_title": "The Dark Knight",
     "target_year": 2008,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "84ec1000af",
@@ -1558,7 +1956,8 @@
     "target": "3842d1f3e3",
     "target_title": "The Dark Knight Rises",
     "target_year": 2012,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "85206b37b1",
@@ -1577,7 +1976,8 @@
     "target": "b75f8ec24e",
     "target_title": "The Godfather Part II",
     "target_year": 1974,
-    "reason": "yearless duplicate"
+    "reason": "yearless duplicate",
+    "max_source_files": 2
   },
   {
     "source": "85c085e0d6",
@@ -1586,7 +1986,8 @@
     "target": "19f8589a4c",
     "target_title": "No Time To Die",
     "target_year": 2021,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "86263a095b",
@@ -1605,7 +2006,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "87305ca0e8",
@@ -1614,7 +2016,8 @@
     "target": "4279bc4388",
     "target_title": "O M-Operation Mole",
     "target_year": 2026,
-    "reason": "same verified TMDB identity and corroborating filename"
+    "reason": "same verified TMDB identity and corroborating filename",
+    "max_source_files": 1
   },
   {
     "source": "87785f2992",
@@ -1623,7 +2026,8 @@
     "target": "0f7647c134",
     "target_title": "John Wick:Chapter 3-Parabellum",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "877a657a15",
@@ -1632,7 +2036,8 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "87d177a43c",
@@ -1641,7 +2046,8 @@
     "target": "19f8589a4c",
     "target_title": "No Time To Die",
     "target_year": 2021,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "8884084da3",
@@ -1650,7 +2056,8 @@
     "target": "11804f3eb0",
     "target_title": "Aquaman",
     "target_year": 2018,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "88d1373368",
@@ -1659,7 +2066,8 @@
     "target": "3c25bd1ea0",
     "target_title": "Tenet",
     "target_year": 2020,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "8984a6bfc8",
@@ -1668,7 +2076,8 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "89bc2f6aec",
@@ -1677,7 +2086,8 @@
     "target": "63064d2044",
     "target_title": "Doctor Strange",
     "target_year": 2016,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "89c059a946",
@@ -1686,7 +2096,8 @@
     "target": "ad29e0d438",
     "target_title": "Memories of Murder",
     "target_year": 2003,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "8ba1c3d8fc",
@@ -1695,7 +2106,8 @@
     "target": "45d3192a3c",
     "target_title": "Inception",
     "target_year": 2010,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 2
   },
   {
     "source": "8cc11e87bb",
@@ -1704,7 +2116,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "8ecb331823",
@@ -1713,7 +2126,8 @@
     "target": "3842d1f3e3",
     "target_title": "The Dark Knight Rises",
     "target_year": 2012,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "903638ad23",
@@ -1722,7 +2136,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "9125a872ba",
@@ -1731,7 +2146,8 @@
     "target": "3842d1f3e3",
     "target_title": "The Dark Knight Rises",
     "target_year": 2012,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "9308dd8d7f",
@@ -1750,7 +2166,8 @@
     "target": "2c218906bc",
     "target_title": "A Quiet Place",
     "target_year": 2018,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "9497ee5661",
@@ -1769,7 +2186,8 @@
     "target": "bb6d7e2ae0",
     "target_title": "The Godfather Part III",
     "target_year": 1990,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "9a9d38f9a3",
@@ -1788,7 +2206,8 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "9b437326a7",
@@ -1797,7 +2216,8 @@
     "target": "d68f606693",
     "target_title": "Fight Club",
     "target_year": 1999,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "9bdae56f2d",
@@ -1826,7 +2246,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "9de4a86919",
@@ -1835,7 +2256,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "a197401fd9",
@@ -1844,7 +2266,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 3
   },
   {
     "source": "a1c80ecde8",
@@ -1853,7 +2276,8 @@
     "target": "a114d08c12",
     "target_title": "Guardians of the Galaxy",
     "target_year": 2014,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "a236446356",
@@ -1862,7 +2286,8 @@
     "target": "c2fdaa540a",
     "target_title": "Avengers Endgame",
     "target_year": 2019,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "a390760175",
@@ -1871,7 +2296,8 @@
     "target": "67e6c119a6",
     "target_title": "The Shawshank Redemption",
     "target_year": 1994,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "a391ea664d",
@@ -1880,7 +2306,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "a46798abfd",
@@ -1889,7 +2316,8 @@
     "target": "11804f3eb0",
     "target_title": "Aquaman",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 7
   },
   {
     "source": "a51dc40464",
@@ -1908,7 +2336,8 @@
     "target": "11804f3eb0",
     "target_title": "Aquaman",
     "target_year": 2018,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "a60950c4fa",
@@ -1917,7 +2346,8 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "a642fcffb0",
@@ -1926,7 +2356,8 @@
     "target": "63064d2044",
     "target_title": "Doctor Strange",
     "target_year": 2016,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "a6a4dcf6c0",
@@ -1935,7 +2366,8 @@
     "target": "3d7af53b66",
     "target_title": "Black Widow",
     "target_year": 2021,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "a7138349fb",
@@ -1954,7 +2386,8 @@
     "target": "19f8589a4c",
     "target_title": "No Time To Die",
     "target_year": 2021,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "a7e7d304d2",
@@ -1973,7 +2406,8 @@
     "target": "debb428529",
     "target_title": "Captain America Civil War",
     "target_year": 2016,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "a9b51e1921",
@@ -1982,7 +2416,8 @@
     "target": "0f7647c134",
     "target_title": "John Wick:Chapter 3-Parabellum",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "aa2557f9a7",
@@ -1991,7 +2426,8 @@
     "target": "63064d2044",
     "target_title": "Doctor Strange",
     "target_year": 2016,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "ac5fe1e402",
@@ -2000,7 +2436,8 @@
     "target": "3363ce4083",
     "target_title": "John Wick",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "ac688399b7",
@@ -2019,7 +2456,8 @@
     "target": "3c25bd1ea0",
     "target_title": "Tenet",
     "target_year": 2020,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "acbeada2fe",
@@ -2028,7 +2466,8 @@
     "target": "3842d1f3e3",
     "target_title": "The Dark Knight Rises",
     "target_year": 2012,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "acebdc7d59",
@@ -2037,7 +2476,8 @@
     "target": "b75f8ec24e",
     "target_title": "The Godfather Part II",
     "target_year": 1974,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "ad8bea1faf",
@@ -2046,7 +2486,8 @@
     "target": "dc6dce9301",
     "target_title": "Parasite",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "adee31615d",
@@ -2055,7 +2496,8 @@
     "target": "3842d1f3e3",
     "target_title": "The Dark Knight Rises",
     "target_year": 2012,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "b06804ba8d",
@@ -2064,7 +2506,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "b0ca309c7c",
@@ -2073,7 +2516,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "b0f52df628",
@@ -2082,7 +2526,8 @@
     "target": "a114d08c12",
     "target_title": "Guardians of the Galaxy",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "b166dc4443",
@@ -2091,7 +2536,8 @@
     "target": "a114d08c12",
     "target_title": "Guardians of the Galaxy",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "b1d7106e84",
@@ -2100,7 +2546,8 @@
     "target": "3c25bd1ea0",
     "target_title": "Tenet",
     "target_year": 2020,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "b224fb310c",
@@ -2109,7 +2556,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "b415729e4c",
@@ -2118,7 +2566,8 @@
     "target": "55d61773bb",
     "target_title": "The Dark Knight",
     "target_year": 2008,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "b555a9ffd1",
@@ -2127,7 +2576,8 @@
     "target": "ad29e0d438",
     "target_title": "Memories of Murder",
     "target_year": 2003,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "b5bdf9d6d4",
@@ -2136,7 +2586,8 @@
     "target": "63064d2044",
     "target_title": "Doctor Strange",
     "target_year": 2016,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "b7e72c7431",
@@ -2145,7 +2596,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "b8a08dca9c",
@@ -2154,7 +2606,8 @@
     "target": "3c25bd1ea0",
     "target_title": "Tenet",
     "target_year": 2020,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 5
   },
   {
     "source": "b90bb5f671",
@@ -2173,7 +2626,8 @@
     "target": "3c25bd1ea0",
     "target_title": "Tenet",
     "target_year": 2020,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "b9f876d171",
@@ -2182,7 +2636,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "ba6ff8c27f",
@@ -2201,7 +2656,8 @@
     "target": "3363ce4083",
     "target_title": "John Wick",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "bbf890d067",
@@ -2220,7 +2676,8 @@
     "target": "5de5bde53c",
     "target_title": "Titanic",
     "target_year": 1997,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "be020f3941",
@@ -2239,7 +2696,8 @@
     "target": "3363ce4083",
     "target_title": "John Wick",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "bf01974c41",
@@ -2248,7 +2706,8 @@
     "target": "3363ce4083",
     "target_title": "John Wick",
     "target_year": 2014,
-    "reason": "sample verified by source filename"
+    "reason": "sample verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "bf05668ff7",
@@ -2257,7 +2716,8 @@
     "target": "3d7af53b66",
     "target_title": "Black Widow",
     "target_year": 2021,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "c2302a25da",
@@ -2266,7 +2726,8 @@
     "target": "9d30c2ec6f",
     "target_title": "The Godfather",
     "target_year": 1972,
-    "reason": "yearless duplicate"
+    "reason": "yearless duplicate",
+    "max_source_files": 4
   },
   {
     "source": "c2cac1b7b4",
@@ -2305,7 +2766,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "c5816e0283",
@@ -2314,7 +2776,8 @@
     "target": "3842d1f3e3",
     "target_title": "The Dark Knight Rises",
     "target_year": 2012,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "c86751aa21",
@@ -2323,7 +2786,8 @@
     "target": "bf5d73db3d",
     "target_title": "The Social Network",
     "target_year": 2010,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "ca9f801ffd",
@@ -2342,7 +2806,18 @@
     "target": "55d61773bb",
     "target_title": "The Dark Knight",
     "target_year": 2008,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 2
+  },
+  {
+    "source": "cc323a9669",
+    "title": "Harry Met Sejal",
+    "year": 2017,
+    "target": "40e87045ca",
+    "target_title": "Jab Harry Met Sejal",
+    "target_year": 2017,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 3
   },
   {
     "source": "ccb2c3ff5b",
@@ -2351,7 +2826,8 @@
     "target": "debb428529",
     "target_title": "Captain America Civil War",
     "target_year": 2016,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "cd9cdda88c",
@@ -2360,7 +2836,8 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "cf0cd0c428",
@@ -2369,7 +2846,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "cf219fbf2d",
@@ -2378,7 +2856,8 @@
     "target": "724783bbb6",
     "target_title": "The Wolf of Wall Street",
     "target_year": 2013,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "cf9aee57dc",
@@ -2387,7 +2866,8 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "cfe2156a70",
@@ -2396,7 +2876,8 @@
     "target": "69121ac0a2",
     "target_title": "The Revenant",
     "target_year": 2015,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 2
   },
   {
     "source": "d0088f8c50",
@@ -2405,7 +2886,8 @@
     "target": "3a987eb190",
     "target_title": "Shutter Island",
     "target_year": 2010,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "d0e73f5dc1",
@@ -2424,7 +2906,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "d428ed3c1a",
@@ -2433,7 +2916,8 @@
     "target": "b75f8ec24e",
     "target_title": "The Godfather Part II",
     "target_year": 1974,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 2
   },
   {
     "source": "d44ba8f09c",
@@ -2442,7 +2926,8 @@
     "target": "0f7647c134",
     "target_title": "John Wick:Chapter 3-Parabellum",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "d55aea4d66",
@@ -2451,7 +2936,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "d5af2a2aea",
@@ -2460,7 +2946,8 @@
     "target": "55d61773bb",
     "target_title": "The Dark Knight",
     "target_year": 2008,
-    "reason": "yearless duplicate"
+    "reason": "yearless duplicate",
+    "max_source_files": 4
   },
   {
     "source": "d5f1b03f83",
@@ -2469,7 +2956,8 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "d625621ed3",
@@ -2488,7 +2976,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "d9b4ad1c32",
@@ -2497,7 +2986,8 @@
     "target": "25d48dd5ed",
     "target_title": "X Men The Last Stand",
     "target_year": 2006,
-    "reason": "same verified TMDB identity and corroborating filename"
+    "reason": "same verified TMDB identity and corroborating filename",
+    "max_source_files": 1
   },
   {
     "source": "da1721ff8d",
@@ -2516,7 +3006,8 @@
     "target": "9d30c2ec6f",
     "target_title": "The Godfather",
     "target_year": 1972,
-    "reason": "trailer"
+    "reason": "trailer",
+    "max_source_files": 3
   },
   {
     "source": "dac111bd3c",
@@ -2525,7 +3016,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "dc0c998d43",
@@ -2544,7 +3036,8 @@
     "target": "724783bbb6",
     "target_title": "The Wolf of Wall Street",
     "target_year": 2013,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "de27c5e3e9",
@@ -2553,7 +3046,8 @@
     "target": "d68f606693",
     "target_title": "Fight Club",
     "target_year": 1999,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "e086ad2a54",
@@ -2572,7 +3066,8 @@
     "target": "67e6c119a6",
     "target_title": "The Shawshank Redemption",
     "target_year": 1994,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "e1a035fbb1",
@@ -2581,7 +3076,8 @@
     "target": "3480140483",
     "target_title": "X-Men Days of Future Past",
     "target_year": 2014,
-    "reason": "same verified TMDB identity and corroborating filename"
+    "reason": "same verified TMDB identity and corroborating filename",
+    "max_source_files": 1
   },
   {
     "source": "e1a6157df4",
@@ -2590,7 +3086,8 @@
     "target": "9d30c2ec6f",
     "target_title": "The Godfather",
     "target_year": 1972,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "e3340e7055",
@@ -2599,7 +3096,8 @@
     "target": "c2fdaa540a",
     "target_title": "Avengers Endgame",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "e36dc093c8",
@@ -2608,7 +3106,8 @@
     "target": "bb6d7e2ae0",
     "target_title": "The Godfather Part III",
     "target_year": 1990,
-    "reason": "trailer"
+    "reason": "trailer",
+    "max_source_files": 1
   },
   {
     "source": "e42c5a5726",
@@ -2627,7 +3126,8 @@
     "target": "efc40f080c",
     "target_title": "Avengers Infinity War",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "e477234964",
@@ -2636,7 +3136,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "trailer"
+    "reason": "trailer",
+    "max_source_files": 1
   },
   {
     "source": "e52aa051b3",
@@ -2645,7 +3146,8 @@
     "target": "a114d08c12",
     "target_title": "Guardians of the Galaxy",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "e5737847ca",
@@ -2654,7 +3156,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "e60cf3e899",
@@ -2673,7 +3176,8 @@
     "target": "2bc4e6f7f4",
     "target_title": "Saving Private Ryan",
     "target_year": 1998,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "e6dac14786",
@@ -2682,7 +3186,8 @@
     "target": "5de5bde53c",
     "target_title": "Titanic",
     "target_year": 1997,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "e7adfeccf8",
@@ -2691,7 +3196,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "split artifact"
+    "reason": "split artifact",
+    "max_source_files": 1
   },
   {
     "source": "e7d9e68146",
@@ -2704,13 +3210,24 @@
     "max_source_files": 1
   },
   {
+    "source": "e8d68a40c1",
+    "title": "Masala",
+    "year": 2012,
+    "target": "df6fbee249",
+    "target_title": "Spanish Masala",
+    "target_year": 2012,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
+  },
+  {
     "source": "ea322d0de7",
     "title": "The Shawshank Redemption ml",
     "year": 1994,
     "target": "67e6c119a6",
     "target_title": "The Shawshank Redemption",
     "target_year": 1994,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "eb66ff3fa3",
@@ -2719,7 +3236,8 @@
     "target": "67e6c119a6",
     "target_title": "The Shawshank Redemption",
     "target_year": 1994,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "ebbeecf073",
@@ -2748,7 +3266,8 @@
     "target": "b75f8ec24e",
     "target_title": "The Godfather Part II",
     "target_year": 1974,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 1
   },
   {
     "source": "eec7f04ecd",
@@ -2757,7 +3276,8 @@
     "target": "724783bbb6",
     "target_title": "The Wolf of Wall Street",
     "target_year": 2013,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 2
   },
   {
     "source": "eee9b08cde",
@@ -2776,7 +3296,8 @@
     "target": "45d3192a3c",
     "target_title": "Inception",
     "target_year": 2010,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "f1026e7079",
@@ -2785,7 +3306,8 @@
     "target": "4d7d7b77eb",
     "target_title": "Spider Man Homecoming",
     "target_year": 2017,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "f17d0327ca",
@@ -2794,7 +3316,8 @@
     "target": "3842d1f3e3",
     "target_title": "The Dark Knight Rises",
     "target_year": 2012,
-    "reason": "yearless duplicate"
+    "reason": "yearless duplicate",
+    "max_source_files": 4
   },
   {
     "source": "f2243207a2",
@@ -2813,7 +3336,8 @@
     "target": "bb6d7e2ae0",
     "target_title": "The Godfather Part III",
     "target_year": 1990,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 2
   },
   {
     "source": "f3327fe8e7",
@@ -2832,7 +3356,8 @@
     "target": "debb428529",
     "target_title": "Captain America Civil War",
     "target_year": 2016,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "f3c0d60222",
@@ -2841,7 +3366,8 @@
     "target": "55d61773bb",
     "target_title": "The Dark Knight",
     "target_year": 2008,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 7
   },
   {
     "source": "f460ab35ef",
@@ -2850,7 +3376,8 @@
     "target": "75961a0440",
     "target_title": "Interstellar",
     "target_year": 2014,
-    "reason": "trailer"
+    "reason": "trailer",
+    "max_source_files": 1
   },
   {
     "source": "f4c24e5487",
@@ -2859,7 +3386,8 @@
     "target": "3a987eb190",
     "target_title": "Shutter Island",
     "target_year": 2010,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "f54952336c",
@@ -2868,7 +3396,18 @@
     "target": "3842d1f3e3",
     "target_title": "The Dark Knight Rises",
     "target_year": 2012,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 2
+  },
+  {
+    "source": "f66d85eeba",
+    "title": "Moviezzclub Iron Man 2",
+    "year": 2010,
+    "target": "42d0d0f9b8",
+    "target_title": "Iron Man 2",
+    "target_year": 2010,
+    "reason": "complete source filename evidence and existing dated canonical videos",
+    "max_source_files": 1
   },
   {
     "source": "f67e7873ec",
@@ -2877,7 +3416,8 @@
     "target": "a114d08c12",
     "target_title": "Guardians of the Galaxy",
     "target_year": 2014,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "f6a26cb4fd",
@@ -2886,7 +3426,8 @@
     "target": "45d3192a3c",
     "target_title": "Inception",
     "target_year": 2010,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "f6ce7b641c",
@@ -2905,7 +3446,8 @@
     "target": "ad29e0d438",
     "target_title": "Memories of Murder",
     "target_year": 2003,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "f7ae916f7b",
@@ -2914,7 +3456,8 @@
     "target": "2c218906bc",
     "target_title": "A Quiet Place",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "f7be443946",
@@ -2923,7 +3466,8 @@
     "target": "0f7647c134",
     "target_title": "John Wick:Chapter 3-Parabellum",
     "target_year": 2019,
-    "reason": "sample verified by source filename"
+    "reason": "sample verified by source filename",
+    "max_source_files": 1
   },
   {
     "source": "f81e18bc71",
@@ -2942,7 +3486,8 @@
     "target": "3842d1f3e3",
     "target_title": "The Dark Knight Rises",
     "target_year": 2012,
-    "reason": "reviewed alias or malformed title"
+    "reason": "reviewed alias or malformed title",
+    "max_source_files": 3
   },
   {
     "source": "fa73d280b2",
@@ -2961,7 +3506,8 @@
     "target": "d68f606693",
     "target_title": "Fight Club",
     "target_year": 1999,
-    "reason": "trailer verified by source filename"
+    "reason": "trailer verified by source filename",
+    "max_source_files": 2
   },
   {
     "source": "fcf6b47804",
@@ -2970,7 +3516,8 @@
     "target": "c2fdaa540a",
     "target_title": "Avengers Endgame",
     "target_year": 2019,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "fe5fc03907",
@@ -2979,7 +3526,8 @@
     "target": "67e6c119a6",
     "target_title": "The Shawshank Redemption",
     "target_year": 1994,
-    "reason": "yearless duplicate"
+    "reason": "yearless duplicate",
+    "max_source_files": 5
   },
   {
     "source": "feb944257e",
@@ -2988,7 +3536,8 @@
     "target": "2c218906bc",
     "target_title": "A Quiet Place",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   },
   {
     "source": "fed1f8999d",
@@ -3007,6 +3556,7 @@
     "target": "2c218906bc",
     "target_title": "A Quiet Place",
     "target_year": 2018,
-    "reason": "reviewed alias or malformed title; corroborating source filename"
+    "reason": "reviewed alias or malformed title; corroborating source filename",
+    "max_source_files": 1
   }
 ]

@@ -13,7 +13,7 @@ def load_rules(path=None):
                 not re.fullmatch(r"[0-9a-f]{10}",r["target"]) or
                 r["source"]==r["target"] or r["source"] in ids or
                 type(r["target_year"]) is not int or not r["title"] or not r["target_title"] or
-                ("max_source_files" in r and (type(r["max_source_files"]) is not int or r["max_source_files"]<1))):
+                (type(r.get("max_source_files")) is not int or r["max_source_files"]<1)):
             raise ValueError("Invalid reviewed catalogue exclusion")
         ids.add(r["source"])
     if any(r["target"] in ids for r in rows):

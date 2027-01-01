@@ -241,7 +241,7 @@ class ScanColl(Coll):
     def matches(self,d,q):
         for k,v in q.items():
             if isinstance(v,dict) and "$gt" in v:
-                if not d.get(k) > v["$gt"]: return False
+                if not d.get(k) > v["$gt"] or ("$in" in v and d.get(k) not in v["$in"]): return False
             elif isinstance(v,dict) and "$regex" in v:
                 if not re.search(v["$regex"],d.get(k) or "",re.I if "i" in v.get("$options","") else 0): return False
             elif isinstance(v,dict) and "$in" in v:
@@ -363,6 +363,35 @@ class WholeScan(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(db.files.rows["f"]["f"],bad["_id"])
         self.assertEqual(ctx.index.get(one["_id"]).id,fid("Interstellar",None))
         self.assertEqual(db.files.rows["a"]["n"],docs[0]["n"])
+
+    async def test_consolidated_review_source_growth_and_destination_proof(self):
+        import asyncio,sys
+        from unittest.mock import patch,AsyncMock
+        import film_repair as repair
+        from catalogue_visibility import load_rules
+        r=next(r for r in load_rules().values() if r["title"]=="Hello 2017720p")
+        source=film(r["title"],r["year"])
+        dest=film(r["target_title"],r["target_year"],10)
+        f=file("original",source,"MLM_Hello_2017720p_Proper_HDRip_Tamil.mkv")
+        destfiles=[file("canon"+str(i),dest,"Hello.2017.720p.mkv") for i in range(10)]
+        cfg={"custom_promos":["mlm"]}
+        db=SimpleNamespace(films=ScanColl([source,dest]),files=ScanColl([f,*destfiles]),skips=ScanColl(),settings=ScanColl())
+        ctx=SimpleNamespace(store=SimpleNamespace(db=db),index=FilmIndex(),catalogue_lock=asyncio.Lock(),
+                            variant_cache=SimpleNamespace(invalidate=lambda _:None),filmrepair_stop=False)
+        self.assertEqual(repair.proposed_reviewed_catalogue_move({**source,"n":2},f,r,cfg)[1],"reviewed_source_changed")
+        self.assertEqual(repair.proposed_reviewed_catalogue_move(source,{**f,"cap":"Another Movie 2018"},r,cfg)[1],"reviewed_caption_disagrees")
+        with patch.dict(sys.modules,{"handlers":SimpleNamespace(_edit=AsyncMock())}):
+            plan=await repair.preview(ctx,None,cfg,{},None,scope=repair.REVIEWED_SCOPE)
+            self.assertEqual((plan["proposed"],plan["checked"],plan["skips"]),(1,1,0))
+            self.assertEqual(db.files.rows["original"]["f"],source["_id"])
+            group=await repair.get_group(db,plan,0)
+            self.assertEqual(group["redirect"],dest["_id"])
+            self.assertTrue(group["all_files"])
+            db.films.rows[dest["_id"]]["n"]=9
+            plan["status"]="applying"
+            await repair.run_apply(ctx,None,plan,cfg,None)
+            self.assertEqual((plan["applied"],plan["held"]),(0,1))
+            self.assertEqual(db.files.rows["original"]["f"],source["_id"])
 
     async def test_scan_resume_from_persisted_cursor(self):
         import sys

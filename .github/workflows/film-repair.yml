@@ -16,7 +16,7 @@ on:
         type: choice
         required: true
         default: prominent-promos
-        options: [identity-evidence, multipart-archives, prominent-promos, prefix-audit, leading-promos, promo-followup, hurt-locker, targeted, aliases, timestamps, promos, all]
+        options: [reviewed-catalogue, identity-evidence, multipart-archives, prominent-promos, prefix-audit, leading-promos, promo-followup, hurt-locker, targeted, aliases, timestamps, promos, all]
       sources:
         description: "Comma-separated exact identity IDs (identity-evidence preview only)"
         type: string
