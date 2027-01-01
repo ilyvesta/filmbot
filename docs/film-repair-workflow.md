@@ -61,3 +61,23 @@ Example committed request:
 ```json
 {"action":"preview","scope":"identity-evidence","sources":["aaaaaaaaaa"]}
 ```
+
+### Legacy multipart RAR archives
+
+After deploying the matching repair engine, run a preview with scope
+`multipart-archives` (or `/filmrepair multipart-archives`). This scans
+yearless catalogue titles ending in an attached part number. The stored
+RAR filename must prove the exact archive stem and the same part number.
+Locked titles, conflicting captions, ordinary numbered films/episodes, and
+uncertain uploader labels are held.
+
+Explicitly dated `-YYYY-phonofilm.partN.rar` names additionally require
+an existing dated destination with matching video evidence. A yearless
+archive stays yearless; no release year is guessed. The journal retains
+file IDs, filenames, locations, sizes and existing media references; only
+the film association is moved. Complete, exact old part-title identities
+redirect to the grouped title. Preview and apply remain separate.
+
+The presence of sequential filenames cannot guarantee every volume is
+available or that the archive is complete. No Telegram media is fetched
+or deleted by this repair.

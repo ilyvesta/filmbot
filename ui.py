@@ -178,6 +178,18 @@ def results_screen(hits: list[tuple[str, str, int]], page: int, query: str, corr
     return text, rows
 
 
+def multipart_buttons(bot, fid, companions):
+    """Keep longer archive sets usable without a tall list of single buttons."""
+    if not bot:
+        return []
+    buttons = [Btn(f"Part {number:03d}", url=f"https://t.me/{bot}?start=f_{rec.uid}")
+               for number, rec in companions if re.fullmatch(r"[A-Za-z0-9_-]{1,62}", rec.uid)]
+    rows = [buttons[i:i+3] for i in range(0, min(len(buttons),24), 3)]
+    if len(companions)>24 or len(buttons)!=len(companions):
+        rows.append([Btn("All files", url=f"https://t.me/{bot}?start=film_{fid}")])
+    return rows
+
+
 def part_button_suffix(rec):
     part = split_part(getattr(rec, "name", ""))
     return f" · Part {part.number:03d}" if part else ""

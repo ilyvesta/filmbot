@@ -38,6 +38,8 @@ def fingerprint(cfg, mappings):
 
 TARGETED_SCOPES=("aliases","timestamps","promos","targeted")
 IDENTITY_SCOPE="identity-evidence"
+MULTIPART_SCOPE="multipart-archives"
+MULTIPART_QUERY=r" part[0-9]+$"
 PREFIX_SCOPE="prefix-audit"
 HURT_SCOPE="hurt-locker"
 LEADING_PROMOS_SCOPE="leading-promos"
@@ -87,9 +89,9 @@ def policy_fingerprint(cfg,mappings,scope=None,source_ids=None):
         return fingerprint(cfg,{"scope":scope,"sources":identity_sources(source_ids),
             "version":[hashlib.sha256(Path(__file__).with_name(n).read_bytes()).hexdigest()
                        for n in ("film_repair.py","parse.py","film_rules.py","film_identity.py")]})
-    if scope in PREFIX_SCOPES or scope in (None,"all"):
+    if scope in (*PREFIX_SCOPES,MULTIPART_SCOPE) or scope in (None,"all"):
         # A new parser or policy cannot reuse old approval evidence.
-        version=[hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),hashlib.sha256(Path(__file__).with_name("parse.py").read_bytes()).hexdigest(),hashlib.sha256(Path(__file__).with_name("film_rules.py").read_bytes()).hexdigest()]
+        version=[hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),hashlib.sha256(Path(__file__).with_name("parse.py").read_bytes()).hexdigest(),hashlib.sha256(Path(__file__).with_name("film_rules.py").read_bytes()).hexdigest(),hashlib.sha256(Path(__file__).with_name("multipart_release.py").read_bytes()).hexdigest()]
         return fingerprint(cfg,{"scope":scope or "all","version":version,"identity":mappings if scope in (None,"all") else {}})
     if scope not in TARGETED_SCOPES: return fingerprint(cfg,mappings)
     return fingerprint(cfg,{"identity":mappings,"targeted":targeted_rows(scope)})
@@ -158,6 +160,43 @@ def proposed_move(source, doc, cfg, mapping=None):
         return None, "same_identity"
     return {"uid":doc["_id"],"digest":source_digest([doc]),"target":target,
             "title":title,"year":year,"require_existing":bool(mapping or (source.get("y") is None and normalize(source.get("t"))==normalize(title)))}, None
+
+def proposed_multipart_move(source, doc, cfg):
+    """Remove only a legacy RAR volume number from its exact archive identity.
+
+    Without an explicit year, keep the parsed archive stem undated. Never
+    assume that e.g. a yearless Joker archive belongs to the 2019 production.
+    A dated provider slug additionally requires independent destination video
+    evidence; ordinary "Part 2" movie or episode names cannot enter this path.
+    """
+    from multipart_release import split_part, dated_archive_stem
+    raw=doc.get("n") or ""
+    part=split_part(raw)
+    if (source.get("locked") or source.get("y") is not None
+            or doc.get("f")!=source.get("_id") or doc.get("cap")
+            or str(doc.get("x") or "").upper() not in ("RAR","SPLIT")
+            or not part or part.style!="rar" or not doc.get("z")):
+        return None,"multipart_evidence_review"
+    suffix=re.search(r"(?i) part([0-9]+)$",source.get("t") or "")
+    if (not suffix or int(suffix[1])!=part.number
+            or normalize(source["t"][:suffix.start()])!=normalize(part.base)
+            or source["_id"]!=film_id(normalize(source["t"]),None)):
+        return None,"multipart_source_mismatch"
+    if any(ch in part.base for ch in "@[]"):
+        return None,"multipart_uploader_review"
+    p=parse_filename(raw,promos=cfg.get("custom_promos") or [],rules=cfg.get("parser_rules"))
+    dated=dated_archive_stem(part)
+    if (p.kind!="movie" or is_junk(p.title) or p.ext!="SPLIT"
+            or (dated and (normalize(p.title),p.year)!=(normalize(dated[0]),dated[1]))
+            or (not dated and (p.year is not None or normalize(p.title)!=normalize(part.base)))):
+        return None,"multipart_title_review"
+    target=film_id(normalize(p.title),p.year)
+    if target==source["_id"]:
+        return None,"same_identity"
+    return {"uid":doc["_id"],"digest":source_digest([doc]),"target":target,
+            "title":p.title,"year":p.year,"require_existing":bool(dated),
+            "require_video_evidence":bool(dated)},None
+
 
 def proposed_identity_evidence(source,doc,cfg):
     """Selected yearless identity: explicit same-title dated video only."""
@@ -497,6 +536,7 @@ async def preview(ctx,client,cfg,mappings,status,plan=None,scope=None,source_ids
         await save(db,plan)
     subset=plan.get("scope")==IDENTITY_SCOPE
     prefix_only=plan.get("scope") in PREFIX_SCOPES
+    multipart_only=plan.get("scope")==MULTIPART_SCOPE
     plan["status"]="scanning"
     await checkpoint(db,plan)
     def hold(reason,n=1):
@@ -518,6 +558,9 @@ async def preview(ctx,client,cfg,mappings,status,plan=None,scope=None,source_ids
         query={"_id":{"$gt":plan["cursor"]}} if plan["cursor"] is not None else {}
         if subset:
             query["_id"]={"$in":identity_sources(plan.get("source_ids")),**query.get("_id",{})}
+        elif multipart_only:
+            query["t"]={"$regex":MULTIPART_QUERY,"$options":"i"}
+            query["y"]=None
         elif plan.get("scope")==HURT_SCOPE:
             query["_id"]={"$in":list(HURT_SOURCE_IDS),**query.get("_id",{})}
         elif plan.get("scope")==LEADING_PROMOS_SCOPE:
@@ -532,7 +575,7 @@ async def preview(ctx,client,cfg,mappings,status,plan=None,scope=None,source_ids
         elif prefix_only: query["t"]={"$regex":PREFIX_TITLE_QUERY,"$options":"i"}
         sources=[d async for d in db.films.find(query).sort("_id",1).limit(PAGE_SIZE)]
         if not sources:
-            plan["phase"]="done" if prefix_only or subset else "skips"; plan["cursor"]=None; await checkpoint(db,plan); break
+            plan["phase"]="done" if prefix_only or subset or multipart_only else "skips"; plan["cursor"]=None; await checkpoint(db,plan); break
         small=[d["_id"] for d in sources if 0<d.get("n",0)<=MAX_SOURCE_FILES and not d.get("locked")]
         by_source={}
         # Bound actual fetched records independently of stored counters.
@@ -556,15 +599,15 @@ async def preview(ctx,client,cfg,mappings,status,plan=None,scope=None,source_ids
                 plan["status"]="scan_paused"; await checkpoint(db,plan); return plan
             plan["checked"]+=1
             sid=source["_id"]
-            mapping=None if prefix_only or subset else mappings.get(sid)
+            mapping=None if prefix_only or subset or multipart_only else mappings.get(sid)
             if source.get("locked"):
                 hold("locked",max(1,source.get("n",1)))
             elif source.get("n",0)>MAX_SOURCE_FILES:
                 # Large suspicious identities are processed in independent
                 # file pages. Never infer a whole-identity redirect from a subset.
                 # Approved mappings are deliberately bounded by manifest policy.
-                if prefix_only or subset:
-                    hold("prefix_source_limit" if prefix_only else "identity_source_limit",source["n"])
+                if prefix_only or subset or multipart_only:
+                    hold("multipart_source_limit" if multipart_only else "prefix_source_limit" if prefix_only else "identity_source_limit",source["n"])
                     plan["files"]+=source["n"]
                 elif mapping:
                     hold("manifest_source_limit",source["n"])
@@ -610,10 +653,11 @@ async def preview(ctx,client,cfg,mappings,status,plan=None,scope=None,source_ids
                         # A verified manifest retains its existing priority. For all other
                         # dated audited prefixes, require the same complete-group evidence
                         # as the explicit scoped repair, with no fallback to general rules.
-                        strict_group=prefix_only or (not subset and not mapping and any(needs_strict_prefix(source,d,cfg) for d in files))
+                        strict_group=prefix_only or multipart_only or (not subset and not mapping and any(needs_strict_prefix(source,d,cfg) for d in files))
                         placeholder=not prefix_only and not mapping and source.get("y") is None and bool(_PLACEHOLDER.fullmatch(normalize(source.get("t"))))
                         for d in files:
                             if subset: action,reason=proposed_identity_evidence(source,d,cfg)
+                            elif multipart_only: action,reason=proposed_multipart_move(source,d,cfg)
                             elif strict_group: action,reason=proposed_prefix_move(source,d,cfg)
                             elif placeholder: action,reason=proposed_placeholder_or_year_move(source,d,cfg)
                             else: action,reason=proposed_move(source,d,cfg,mapping)
@@ -917,8 +961,8 @@ async def command(ctx,client,args,say,*,expected_plan=None):
             log.exception("Catalogue audit failed")
             await _edit(status,"Catalogue audit could not complete. No writes performed.",None)
         return
-    if action not in ("preview","apply","resume",IDENTITY_SCOPE,*PREFIX_SCOPES,*TARGETED_SCOPES):
-        await say("/filmrepair targeted · /filmrepair aliases · /filmrepair timestamps · /filmrepair promos · /filmrepair prefix-audit · /filmrepair leading-promos · /filmrepair promo-followup · /filmrepair prominent-promos · /filmrepair hurt-locker · /filmrepair all · /filmrepair apply TOKEN · /filmrepair resume · /filmrepair status · /filmrepair stop · /filmrepair discard"); return
+    if action not in ("preview","apply","resume",IDENTITY_SCOPE,MULTIPART_SCOPE,*PREFIX_SCOPES,*TARGETED_SCOPES):
+        await say("/filmrepair targeted · /filmrepair aliases · /filmrepair timestamps · /filmrepair promos · /filmrepair prefix-audit · /filmrepair leading-promos · /filmrepair promo-followup · /filmrepair prominent-promos · /filmrepair multipart-archives · /filmrepair hurt-locker · /filmrepair all · /filmrepair apply TOKEN · /filmrepair resume · /filmrepair status · /filmrepair stop · /filmrepair discard"); return
     source_ids=None
     if action==IDENTITY_SCOPE:
         try: source_ids=identity_sources(args[1:])
@@ -927,12 +971,12 @@ async def command(ctx,client,args,say,*,expected_plan=None):
     ctx.maintenance="filmrepair"; ctx.filmrepair_stop=False
     try:
         cfg=await ctx.store.settings(); mappings=read_manifest()
-        if action in ("preview",IDENTITY_SCOPE,*PREFIX_SCOPES) or action in TARGETED_SCOPES:
+        if action in ("preview",IDENTITY_SCOPE,MULTIPART_SCOPE,*PREFIX_SCOPES) or action in TARGETED_SCOPES:
             if plan and plan["status"] in ("applying","paused"):
                 await say("Existing approved repair; /filmrepair resume first."); return
             await clear_plan(db,plan)
             status=await say("Preparing targeted evidence preview…" if action in TARGETED_SCOPES else "Preparing full catalogue preview…")
-            plan=await preview_targeted(ctx,cfg,mappings,action) if action in TARGETED_SCOPES else await preview(ctx,client,cfg,mappings,status,scope=action if action in (*PREFIX_SCOPES,IDENTITY_SCOPE) else None,source_ids=source_ids)
+            plan=await preview_targeted(ctx,cfg,mappings,action) if action in TARGETED_SCOPES else await preview(ctx,client,cfg,mappings,status,scope=action if action in (*PREFIX_SCOPES,IDENTITY_SCOPE,MULTIPART_SCOPE) else None,source_ids=source_ids)
             await _edit(status,summary(plan),None); return
         if action=="resume" and plan and plan["status"] in ("scanning","scan_paused"):
             if plan["config"]!=policy_fingerprint(cfg,mappings,plan.get("scope"),plan.get("source_ids")):

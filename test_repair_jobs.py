@@ -18,6 +18,10 @@ class Contract(unittest.TestCase):
             with self.subTest(status=status),self.assertRaises(ValueError):
                 jobs.prepare_call(job,{"status":status,"token":T})
         self.assertEqual(jobs.prepare_call(job,{"status":"complete","token":T}),["prominent-promos"])
+    def test_multipart_scope_requires_preview_approval(self):
+        self.assertEqual(jobs.prepare_call({"action":"preview","scope":"multipart-archives","token":""},None),["multipart-archives"])
+        with self.assertRaises(ValueError):
+            jobs.prepare_call({"action":"apply","scope":"multipart-archives","token":""},None)
     def test_identity_scope_is_exact_and_bounded(self):
         ids=["a"*10,"b"*10]
         self.assertEqual(jobs.prepare_call({"action":"preview","scope":"identity-evidence","sources":ids},None),["identity-evidence",*ids])

@@ -969,12 +969,14 @@ def _parse(raw: str, name: str, rules=None) -> Parsed:
 def parse_filename(raw: str, promos=(), rules=None) -> Parsed:
     """Parse one filename. Falls back to the unstripped name if cleaning ate the title
     (e.g. '[REC] (2007)')."""
-    from multipart_release import split_part
+    from multipart_release import split_part, dated_archive_stem
     part = split_part(raw)
     if part:
         from dataclasses import replace
         from film_rules import title_exception
-        parsed = replace(parse_filename(part.parse_name, promos, rules), raw=raw, ext="SPLIT")
+        dated = dated_archive_stem(part)
+        parse_name = f"{dated[0]} ({dated[1]}).rar" if dated else part.parse_name
+        parsed = replace(parse_filename(parse_name, promos, rules), raw=raw, ext="SPLIT")
         exception = title_exception(raw, rules)
         return replace(parsed, title=exception[0], year=exception[1]) if exception else parsed
     if _OPAQUE_CAMERA.fullmatch(re.sub(r"(?i)\.[a-z0-9]{2,4}$", "", raw.strip())):

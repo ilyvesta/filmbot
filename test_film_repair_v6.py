@@ -1,5 +1,6 @@
 """Offline parser, identity, repair and restart regressions; no Atlas/Telegram access."""
 import copy
+import re
 from types import SimpleNamespace
 import unittest
 
@@ -130,6 +131,25 @@ class RepairPolicy(unittest.TestCase):
                      "720p.mkv","Tenet.mkv"]:
             with self.subTest(name=name):
                 self.assertIsNone(proposed_move(s,file("b",s,name),{})[0])
+    def test_multipart_exact_base_and_dated_evidence(self):
+        from film_repair import proposed_multipart_move
+        s=film("Joker Dolby Vision Raider10 part01",None)
+        d=file("a",s,"Joker - Dolby Vision - Raider10.part01.rar",x="RAR")
+        a,why=proposed_multipart_move(s,d,{})
+        self.assertIsNone(why)
+        self.assertEqual(a["target"],fid("Joker Dolby Vision Raider10",None))
+        self.assertFalse(a["require_existing"])
+        for v in (dict(d,n="Joker - Dolby Vision - Raider10.part02.rar"),dict(d,cap="Other film"),dict(d,n="Joker.part01.mkv"),dict(d,x="MKV"),dict(d,n="Other.part01.rar")):
+            self.assertIsNone(proposed_multipart_move(s,v,{})[0])
+        self.assertIsNone(proposed_multipart_move(dict(s,locked=True),d,{})[0])
+        s=film("The-Godfather-Part-Iii-1990-Phonofilm Part2",None)
+        d=file("b",s,"the-godfather-part-iii-1990-phonofilm.part2.rar",x="RAR")
+        a,why=proposed_multipart_move(s,d,{})
+        self.assertIsNone(why)
+        self.assertEqual(a["target"],fid("The Godfather Part III",1990))
+        self.assertTrue(a["require_existing"])
+        self.assertTrue(a["require_video_evidence"])
+
     def test_conflicting_year_caption(self):
         s=film("@WMR Annabelle",2014)
         self.assertIsNone(proposed_move(s,file("a",s,"@WMR_Annabelle_2017_720p.mkv"),{})[0])
@@ -222,6 +242,8 @@ class ScanColl(Coll):
         for k,v in q.items():
             if isinstance(v,dict) and "$gt" in v:
                 if not d.get(k) > v["$gt"]: return False
+            elif isinstance(v,dict) and "$regex" in v:
+                if not re.search(v["$regex"],d.get(k) or "",re.I if "i" in v.get("$options","") else 0): return False
             elif isinstance(v,dict) and "$in" in v:
                 if d.get(k) not in v["$in"]: return False
             elif not super().matches(d,{k:v}): return False
@@ -307,6 +329,40 @@ class WholeScan(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(g["redirect"])
         self.assertFalse(g["all_files"])
         self.assertEqual(db.files.rows,{d["_id"]:d for d in docs})
+
+    async def test_multipart_scope_preview_and_apply(self):
+        import asyncio,sys
+        from unittest.mock import patch, AsyncMock
+        import film_repair as repair
+        one=film("Interstellar part01",None)
+        two=film("Interstellar part02",None)
+        dated=film("The-Godfather-1972-Phonofilm Part1",None)
+        dest=film("The Godfather",1972)
+        legitimate=film("Wake in Fright Part2",None)
+        bad=film("Other-Title-2001-Phonofilm Part1",None)
+        docs=[file("a",one,"Interstellar.part01.rar",x="RAR"),
+              file("b",two,"Interstellar.part02.rar",x="RAR"),
+              file("c",dated,"the-godfather-1972-phonofilm.part1.rar",x="RAR"),
+              file("d",dest,"The.Godfather.1972.1080p.mkv"),
+              file("e",legitimate,"Wake.in.Fright.Part2.mkv"),
+              file("f",bad,"other-title-2001-phonofilm.part1.rar",x="RAR")]
+        db=SimpleNamespace(films=ScanColl([one,two,dated,dest,legitimate,bad]),files=ScanColl(docs),skips=ScanColl(),settings=ScanColl())
+        ctx=SimpleNamespace(store=SimpleNamespace(db=db),index=FilmIndex(),catalogue_lock=asyncio.Lock(),
+                            variant_cache=SimpleNamespace(invalidate=lambda _:None),filmrepair_stop=False)
+        with patch.dict(sys.modules,{"handlers":SimpleNamespace(_edit=AsyncMock())}):
+            plan=await repair.preview(ctx,None,{}, {},None,scope=repair.MULTIPART_SCOPE)
+            self.assertEqual((plan["proposed"],plan["checked"],plan["skips"]),(3,5,0))
+            self.assertEqual(db.files.rows,{d["_id"]:d for d in docs})
+            plan["status"]="applying"
+            await repair.run_apply(ctx,None,plan,{},None)
+        self.assertEqual((plan["applied"],plan["held"]),(3,0))
+        self.assertEqual(db.files.rows["a"]["f"],fid("Interstellar",None))
+        self.assertEqual(db.files.rows["b"]["f"],fid("Interstellar",None))
+        self.assertEqual(db.files.rows["c"]["f"],dest["_id"])
+        self.assertEqual(db.files.rows["e"]["f"],legitimate["_id"])
+        self.assertEqual(db.files.rows["f"]["f"],bad["_id"])
+        self.assertEqual(ctx.index.get(one["_id"]).id,fid("Interstellar",None))
+        self.assertEqual(db.files.rows["a"]["n"],docs[0]["n"])
 
     async def test_scan_resume_from_persisted_cursor(self):
         import sys

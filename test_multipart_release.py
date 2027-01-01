@@ -1,7 +1,8 @@
 import unittest
 from types import SimpleNamespace as N
 from multipart_release import split_part, matching_parts
-from parse import parse_best
+from parse import parse_best, parse_filename
+from normalize import normalize
 from store import FileRec, MemoryStore
 import ui
 
@@ -48,6 +49,27 @@ class MultipartTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Part 002",rows[1][0].text)
         self.assertTrue(rows[0][0].text.endswith("Part 001"))
         self.assertNotIn(split_part(one.name).label,rows[0][0].text)
+
+    def test_long_archive_buttons(self):
+        one=self.rec("a",".part01.rar")
+        records=[one]+[self.rec(f"part{n}",f".part{n:02d}.rar") for n in range(2,17)]
+        companions,ambiguous=matching_parts(one,records)
+        self.assertFalse(ambiguous)
+        buttons=[b for row in ui.multipart_buttons("ExampleBot",one.film,companions) for b in row]
+        self.assertEqual(len(buttons),15)
+        self.assertEqual(buttons[-1].url,"https://t.me/ExampleBot?start=f_part16")
+        longer=[(n,self.rec(f"p{n}",f".part{n:02d}.rar")) for n in range(2,32)]
+        buttons=[b for row in ui.multipart_buttons("ExampleBot",one.film,longer) for b in row]
+        self.assertEqual(len(buttons),25)
+        self.assertEqual(buttons[-1].url,"https://t.me/ExampleBot?start=film_f")
+        self.assertEqual(ui.multipart_buttons("",one.film,companions),[])
+
+    def test_dated_archive_slug(self):
+        p=parse_filename("the-godfather-part-iii-1990-phonofilm.part02.rar")
+        self.assertEqual((normalize(p.title),p.year,p.ext),("the godfather part iii",1990,"SPLIT"))
+        p=parse_filename("Interstellar.part01.rar")
+        self.assertEqual((p.title,p.year,p.ext),("Interstellar",None,"SPLIT"))
+        self.assertIsNone(split_part("The.Godfather.Part.III.mkv"))
 
     def test_ingestion(self):
         from handlers import _media_of
