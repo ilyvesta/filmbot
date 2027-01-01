@@ -320,11 +320,17 @@ _DEC28_BARE_AM = re.compile(
     r"(?i)^\s*AM_+[ \t]*(?=(?:3[ ._]+Moonu[ ._\[(]+2012|"
     r"Chak[ ._]+de[ ._]+india[ ._\[(]+2007|Eternals[ ._\[(]+2021)(?!\d))"
 )
+# January 1: source filenames corroborate these exact release labels across
+# separate films. The shorter OB spelling requires a dotted/underscore form
+# plus dated technical evidence. Never strip plain OB or a bare title word.
+_JAN01_DATED_TECH_PROMO = re.compile(r"(?i)^\s*(?:TIF_HW_+|OB[._]+|@FBM_Dubbed[ ._-]+|@SwM_Links_+)")
+_JAN01_SM4_PROMO = re.compile(r"(?i)^\s*SM4_+")
+
 _PREFIX_KMOVIE = re.compile(r"(?i)(?<![A-Za-z0-9])Kmovie(?![A-Za-z0-9])")
 _PREFIX_NO_TITLE = re.compile(r"(?i)^(?:(?:19|20)\d{2}|\d{3,4}p|x26[45]|hevc)(?![A-Za-z0-9])")
 
 def reviewed_jump_prefix(name):
-    for pattern in (_REVIEWED_DOMAIN,_REVIEWED_JOINED_LABEL,_REVIEWED_SHORT_LABEL,_REVIEWED_AT_UNDERSCORE,_REVIEWED_KDG,_TARGETED_TAGGED_PROMO,_REVIEWED_MOVIES_TAG,_REVIEWED_MOVIES_KATTA,_DEC28_PROMO,_DEC28_EXTRA,_DEC28_BARE_AM):
+    for pattern in (_REVIEWED_DOMAIN,_REVIEWED_JOINED_LABEL,_REVIEWED_SHORT_LABEL,_REVIEWED_AT_UNDERSCORE,_REVIEWED_KDG,_TARGETED_TAGGED_PROMO,_REVIEWED_MOVIES_TAG,_REVIEWED_MOVIES_KATTA,_DEC28_PROMO,_DEC28_EXTRA,_DEC28_BARE_AM,_JAN01_DATED_TECH_PROMO,_JAN01_SM4_PROMO):
         m=pattern.match(name or "")
         if not m:continue
         rest=name[m.end():]
@@ -334,7 +340,7 @@ def reviewed_jump_prefix(name):
         if not (_DATED_PREFIX_YEAR.search(rest) or _GLUED_TECH_YEAR.search(rest) or _GLUED_RELEASE_YEAR.search(rest)) or (_PREFIX_NO_TITLE.match(rest) and not numeric_title):continue
         tech=_PREFIX_TECH.search(rest)
         ext=rest.rsplit(".",1)[-1].casefold() if "." in rest else ""
-        if pattern is _REVIEWED_SHORT_LABEL and not tech:continue
+        if pattern in (_REVIEWED_SHORT_LABEL,_JAN01_DATED_TECH_PROMO) and not tech:continue
         if pattern is _REVIEWED_KDG and not _PREFIX_KMOVIE.search(rest):continue
         if tech or ext in VIDEO_EXTS|SUB_EXTS:return m
     return None
@@ -572,7 +578,7 @@ def reviewed_followup_prefix(name):
     return None
 
 _RARBG_SUFFIX = re.compile(r"(?i)(?<![A-Za-z0-9])R[ ._-]+A[ ._-]+R[ ._-]+B[ ._-]+G(?=\s*[\])}]?\s*$)")
-_GLUED_TECH_YEAR = re.compile(r"(?i)(?<!\d)((?:19|20)\d{2})(?=(?:2160|1440|1080|720|576|480|360)p\b|(?:BDRip|BRRip|BluRay|WEBRip|WEB[ ._-]?DL|HDRip|Extended|Remastered|Unrated)\b)")
+_GLUED_TECH_YEAR = re.compile(r"(?i)(?<!\d)((?:19|20)\d{2})(?=(?:(?:2160|1440|1080|720|576|480|360)p|BDRip|BRRip|BluRay|WEBRip|WEB[ ._-]?DL|HDRip|Extended|Remastered|Unrated)(?![A-Za-z0-9]))")
 _GLUED_RELEASE_YEAR = re.compile(r"(?i)(?<![A-Za-z0-9])((?:19|20)\d{2})(Tamil|Telugu|Malayalam|Kannada|Hindi)(?=[ ._-]+(?:\d{3,4}p|x26[45]|h26[45]|hevc|hdrip|dvdrip|bluray|web[ ._-]?(?:dl|rip))(?![A-Za-z0-9]))")
 
 # Confirmed explicitly tagged source labels from the 26 December live filename
