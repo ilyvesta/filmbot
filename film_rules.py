@@ -42,3 +42,37 @@ def reviewed_year_alias(title, year):
     if year == 2009 and normalize(title) == "the hurt locker":
         return "The Hurt Locker", 2008
     return None
+
+
+# Explicit alternate titles reviewed against dated existing film identities.
+# Do not generalize numeric sequels, Roman numerals, or missing articles.
+_EXACT_DATED_ALIASES = {
+    ("the matrix 1",1999):"The Matrix",
+    ("matrix 1 the matrix",1999):"The Matrix",
+    ("the matrix 2",2003):"The Matrix Reloaded",
+    ("the matrix 2 reloaded",2003):"The Matrix Reloaded",
+    ("the matrix 3",2003):"The Matrix Revolutions",
+    ("the matrix 3 revolution",2003):"The Matrix Revolutions",
+    ("the matrix 3 revolutions",2003):"The Matrix Revolutions",
+    ("the matrix 4 resurrections",2021):"The Matrix Resurrections",
+    ("the matrix resurrections movie collectionx",2021):"The Matrix Resurrections",
+    ("back to future",1985):"Back to the Future",
+    ("back to the future 1",1985):"Back to the Future",
+    ("back to the future ii",1989):"Back to the Future Part II",
+    ("back to the future 2",1989):"Back to the Future Part II",
+    ("back to the future part2",1989):"Back to the Future Part II",
+    ("back to the future part 2",1989):"Back to the Future Part II",
+    ("back to future part ii",1989):"Back to the Future Part II",
+    ("back to the future iii",1990):"Back to the Future Part III",
+    ("back to the future 3",1990):"Back to the Future Part III",
+    ("back to the future part 3",1990):"Back to the Future Part III",
+    ("gladiator 2",2024):"Gladiator II",
+    ("the lord of rings the fellowship of the ring",2001):"The Lord of the Rings: The Fellowship of the Ring",
+    ("the lord of the rings fellowship of the ring",2001):"The Lord of the Rings: The Fellowship of the Ring",
+    ("tlotr the fellowship of the ring",2001):"The Lord of the Rings: The Fellowship of the Ring",
+    ("the lords of rings fellowship of ring",2001):"The Lord of the Rings: The Fellowship of the Ring",
+}
+
+def reviewed_title_alias(title, year):
+    from normalize import normalize
+    return _EXACT_DATED_ALIASES.get((normalize(title),year))

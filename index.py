@@ -169,8 +169,8 @@ class FilmIndex:
             rule = self._visibility_rules.get(fid)
             if not rule or fid in self._visibility_locks():
                 return False
-            src = self._db.execute("SELECT title,year FROM film WHERE fid=?", (fid,)).fetchone()
-            if src != (rule["title"],rule["year"]):
+            src = self._db.execute("SELECT title,year,file_count FROM film WHERE fid=?", (fid,)).fetchone()
+            if not src or src[:2] != (rule["title"],rule["year"]) or ("max_source_files" in rule and src[2]>rule["max_source_files"]):
                 return False
             dst = self._db.execute("SELECT title,year,file_count FROM film WHERE fid=?", (rule["target"],)).fetchone()
             return bool(dst and dst[:2]==(rule["target_title"],rule["target_year"]) and dst[2]>=MIN_CANONICAL_FILES)

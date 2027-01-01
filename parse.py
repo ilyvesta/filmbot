@@ -251,7 +251,9 @@ def reviewed_bare_prefix(name):
             continue
         tech = _PREFIX_TECH.search(rest)
         ext = rest.rsplit(".", 1)[-1].casefold() if "." in rest else ""
-        if tech or (pattern is _INFOTAINMENT_PROMO and ext in VIDEO_EXTS):
+        edition = pattern is _GC_PROMO and ext in VIDEO_EXTS and re.search(
+            r"(?i)(?:19|20)\d{2}[ ._]+EXTENDED\.[A-Za-z0-9]+$", rest)
+        if tech or edition or (pattern is _INFOTAINMENT_PROMO and ext in VIDEO_EXTS):
             return m
     return None
 
@@ -381,6 +383,7 @@ _INTERMEDIA_KEYS = frozenset({
     (6, 'schindlers list', 1993),
     (7, 'pulp fiction', 1994),
     (10, 'fight club 10th anniversary edition', 1999),
+    (11, 'the lord of the rings the fellowship of the ring', 2001),
     (12, 'star wars episode v the empire strikes back', 1980),
     (13, 'forrest gump', 1994),
     (14, 'inception', 2010),
@@ -608,10 +611,32 @@ _RECOVERY_PROMO_HANDLE = re.compile(
     r"(?=[\s.\-:|])[\s._\-:|]+"
 )
 
+# Independently observed across separate dated productions in the January
+# scatter audit. Compound HEVC tags must be consumed before the shorter
+# @CK/@MM handles, otherwise HEVC is mistaken for the title.
+_JAN01_COMPOUND_PROMO = re.compile(
+    r"(?i)^\s*(?:@(?:MJ[._]HEVC|FC_HEVC|CK[._]HEVC|MM[ _]HEVC|Clipmate_Movie|hindi_movie|ytsmovies)"
+    r"(?=[ ._:\-])(?:[ ._:\-]+)|Mzone(?:_+|\][ ._]+)|ECT[ \t]+-[ \t]+|"
+    r"🎥Cinematic[ _]World🖤[ \t]*|@filmeh[ \t]+کانال فیلمه[ \t]+)"
+)
+
+def reviewed_compound_prefix(name):
+    m = _JAN01_COMPOUND_PROMO.match(name or "")
+    if not m:
+        return None
+    rest=name[m.end():]
+    ext=rest.rsplit(".",1)[-1].casefold() if "." in rest else ""
+    if ext not in VIDEO_EXTS|SUB_EXTS or not _DATED_PREFIX_YEAR.search(rest) or _PREFIX_NO_TITLE.match(rest):
+        return None
+    return m
+
 def strip_audited_prefix(name: str) -> str:
     for _ in range(4):
         prominent = reviewed_prominent_prefix(name)
         headed = _AUDITED_HEADER.sub("", name[prominent.end():] if prominent else name)
+        compound = reviewed_compound_prefix(headed)
+        if compound:
+            headed = headed[compound.end():]
         bare = reviewed_bare_prefix(headed)
         if bare:
             headed = headed[bare.end():]
@@ -745,12 +770,31 @@ def _is_tech(low: str) -> bool:
                 or _EONLY.match(low) or _NXNN.match(low))
 
 
+def _reviewed_dated_shape(name):
+    """Repair exact, observed malformed title/date boundaries only."""
+    # Numbered Matrix collection: all three numbers and years must agree.
+    for number, body, year, title in (
+        ("01",r"The MATRIX - Movie",1999,"The Matrix"),
+        ("02",r"The Matrix - RELOADED",2003,"The Matrix Reloaded"),
+        ("03",r"The Matrix - REVOLUTIONS",2003,"The Matrix Revolutions"),
+    ):
+        m=re.match(rf"(?i)^{number}\. {body} \({year} - (\d{{3,4}}p BluRay)\)$",name)
+        if m:
+            return f"{title} ({year}) {m[1]}"
+    name=re.sub(r"(?i)^(The[ ._]+Lord[ ._]+Of[ ._]+(?:The[ ._]+)?Rings[ ._]+(?:The[ ._]+)?Fellowship[ ._]+Of[ ._]+The[ ._]+Ring)2001(?=[ ._@]|$)",r"\1 2001",name)
+    name=re.sub(r"(?i)^(The[ ._]+Matrix[ ._]+Revolutions[ ._]+)2003English$",r"\g<1>2003 English",name)
+    name=re.sub(r"(?i)^(The Silence of the Lambs) \(1991 English$",r"\1 (1991) English",name)
+    name=re.sub(r"(?i)^(The[ ._]+Silence[ ._]+Of[ ._]+The[ ._]+Lambs[ ._]+)1991© Telegram movies$",r"\g<1>1991",name)
+    return name
+
+
 def _parse(raw: str, name: str, rules=None) -> Parsed:
     name = name.strip()
     ext = None
     m = _EXT.search(name)
     if m and m.group(1).lower() in _STRIP_EXTS:
         ext, name = m.group(1).upper(), name[:m.start()]
+    name = _reviewed_dated_shape(name)
     # Observed explicit release-year labels; not generic bracket/handle stripping.
     name = re.sub(r"(?i)\(\s*movie[ ._-]+((?:19|20)\d{2})\s*\)",
                   lambda m: "(" + m[1] + ")" if _valid_year(m[1]) else m[0], name)
@@ -985,11 +1029,16 @@ def parse_filename(raw: str, promos=(), rules=None) -> Parsed:
     parsed = _parse(raw, _strip_promo(series_name if series_name is not None else raw, promos=promos), rules)
     if not parsed.title:
         parsed = _parse(raw, raw, rules)
-    from film_rules import title_exception
+    from film_rules import title_exception, reviewed_title_alias
     exception = title_exception(raw, rules)
     if exception:
         from dataclasses import replace
         parsed = replace(parsed, title=exception[0], year=exception[1])
+    elif parsed.kind=="movie" and parsed.year is not None:
+        canonical=reviewed_title_alias(parsed.title,parsed.year)
+        if canonical:
+            from dataclasses import replace
+            parsed=replace(parsed,title=canonical)
     # Explicit subtitle-language label alone is not a film title. Restrict
     # this to undated subtitle files; compatible caption evidence can still
     # recover a title, and a manual exception always wins.
