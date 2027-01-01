@@ -325,7 +325,7 @@ _DEC28_BARE_AM = re.compile(
 # January 1: source filenames corroborate these exact release labels across
 # separate films. The shorter OB spelling requires a dotted/underscore form
 # plus dated technical evidence. Never strip plain OB or a bare title word.
-_JAN01_DATED_TECH_PROMO = re.compile(r"(?i)^\s*(?:TIF_HW_+|OB[._]+|@FBM_Dubbed[ ._-]+|@SwM_Links_+)")
+_JAN01_DATED_TECH_PROMO = re.compile(r"(?i)^\s*(?:TIF_HW_+|HN_+|OB[._]+|@FBM_Dubbed[ ._-]+|@SwM_Links_+)")
 _JAN01_SM4_PROMO = re.compile(r"(?i)^\s*SM4_+")
 
 _PREFIX_KMOVIE = re.compile(r"(?i)(?<![A-Za-z0-9])Kmovie(?![A-Za-z0-9])")
@@ -615,7 +615,7 @@ _RECOVERY_PROMO_HANDLE = re.compile(
 # scatter audit. Compound HEVC tags must be consumed before the shorter
 # @CK/@MM handles, otherwise HEVC is mistaken for the title.
 _JAN01_COMPOUND_PROMO = re.compile(
-    r"(?i)^\s*(?:@(?:MJ[._]HEVC|FC_HEVC|CK[._]HEVC|MM[ _]HEVC|Clipmate_Movie|hindi_movie|ytsmovies)"
+    r"(?i)^\s*(?:@(?:MJ[._]HEVC|FC_HEVC|CK[._]HEVC|MM[ _]HEVC|Mc_Paradiso|Clipmate_Movie|hindi_movie|ytsmovies)"
     r"(?=[ ._:\-])(?:[ ._:\-]+)|Mzone(?:_+|\][ ._]+)|ECT[ \t]+-[ \t]+|"
     r"🎥Cinematic[ _]World🖤[ \t]*|@filmeh[ \t]+کانال فیلمه[ \t]+)"
 )

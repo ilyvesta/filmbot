@@ -32,3 +32,19 @@ provider aliases now have exact dated parser mappings, including a narrowly
 scoped independent-caption check for OM Operation Mole. Two explicit uploader
 handles identified in otherwise correct source groups were also added; bare
 words are not stripped. No live catalogue changes were made in this follow-up.
+
+## Low-count scattered follow-up
+
+Sixteen distinct hash ranges, 224 low-count film identities (436 file records),
+plus 49 targeted uploader-family identities (109 file records), with overlap
+deduplicated: 271 distinct source identities and 541 distinct file records.
+The dated HN_ form requires technical release evidence, and the tagged
+@Mc_Paradiso form requires a dated media filename. Plain HN and undated
+filenames remain untouched. Added 34 exact suppression/repair mappings
+(75 source files) after complete source-group and independent destination
+video checks; 390 rules in total. Source replay passed all 75 files.
+
+Held technical-only identities without an unambiguous historical redirect,
+series episode files, insufficient target groups, undated evidence, and
+A Quiet Place Part 2 / Part II pending canonical family review. These were
+not deleted or redirected. Film and website manifests must remain identical.

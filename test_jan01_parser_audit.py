@@ -55,3 +55,17 @@ class EnrichedUploaderPrefixTests(unittest.TestCase):
             p=parse_filename(raw)
             self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
         self.assertEqual(normalize(parse_filename("MFMixGujarati.2020.720p.mkv").title),"mfmixgujarati")
+
+class FollowupUploaderTests(unittest.TestCase):
+    def test_dated_exact_uploader_forms(self):
+        for raw,title,year in (
+            ("HN_Cheraathukal_2021_Malayalam_HDRip_250MB_x264_MP3_ESub.mkv","Cheraathukal",2021),
+            ("HN_Anu_and_Arjun_2021_HDRip_400MB.mkv","Anu and Arjun",2021),
+            ("@Mc_Paradiso Those Who Wish Me Dead (2021).mkv","Those Who Wish Me Dead",2021),
+            ("@Mc_Paradiso_Army_of_the_Dead_2021_HQ_HDRip_x264_English_Hindi_450MB.mkv","Army of the Dead",2021),
+        ):
+            p=parse_filename(raw)
+            self.assertEqual((normalize(p.title),p.year),(normalize(title),year))
+        self.assertEqual(normalize(parse_filename("HN_Grahanam_700MB.mkv").title),"hn grahanam")
+        self.assertEqual(normalize(parse_filename("HN.2021.720p.mkv").title),"hn")
+        self.assertEqual(normalize(parse_filename("HN_2021.mkv").title),"hn")
