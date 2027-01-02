@@ -1,5 +1,4 @@
 {
-  "action": "apply",
-  "scope": "reviewed-catalogue",
-  "token": "3ea62162b7a48e70"
+  "action": "preview",
+  "scope": "multipart-archives"
 }
