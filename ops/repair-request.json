@@ -1,4 +1,5 @@
 {
-  "action": "preview",
-  "scope": "multipart-archives"
+  "action": "apply",
+  "scope": "multipart-archives",
+  "token": "a55ecfafc82a589d"
 }
